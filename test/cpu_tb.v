@@ -14,9 +14,15 @@ module cpu_tb;
     wire        halted, flag_z, flag_c;
     wire [63:0] regs;
 
+    // The port bus is not used by this test: reads return 0.
+    wire [4:0] io_addr;
+    wire       io_we;
+    wire [7:0] io_wdata;
+
     cpu dut (
         .clk(clk), .rst_n(rst_n),
         .imem_we(we), .imem_waddr(waddr), .imem_wdata(wdata),
+        .io_addr(io_addr), .io_we(io_we), .io_wdata(io_wdata), .io_rdata(8'd0),
         .pc_o(pc), .halted_o(halted),
         .flag_z_o(flag_z), .flag_c_o(flag_c), .regs_o(regs)
     );

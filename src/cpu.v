@@ -1,13 +1,17 @@
-// Protocol emulator CPU core, step 2.1
+// Protocol emulator CPU core, steps 2.1 and 2.2
 //
-// Implemented here: program counter, instruction memory, register file,
-// ALU, flags, and the instructions NOP, HALT, LDI, ADD, SUB, AND, OR, XOR,
-// CMP, MOV, SHL, SHR.
-// Opcodes 0x4 to 0xD (I/O, WAIT, branches, CALL, RET) are decoded as NOP
-// until steps 2.2 and 2.3.
+// Implemented: NOP, HALT, LDI, ADD, SUB, AND, OR, XOR, CMP, MOV, SHL, SHR,
+// IN, OUT, SETB, CLRB, SKIPB.
+// Opcodes 0x8 to 0xD (WAIT, DJNZ, JMP, BZ/BNZ/BC, CALL) and RET are decoded
+// as NOP until step 2.3.
 //
 // Encoding: see the Encoding tab of the pin map spreadsheet.
 // Timing: one instruction per clock cycle.
+//
+// Port bus: the CPU talks to pins and helpers through one 5-bit port bus.
+// Reads are combinational (io_rdata follows io_addr in the same cycle),
+// writes land on the clock edge. Any module that implements the bus
+// (io_ports.v now, helpers later) can be plugged in.
 
 `default_nettype none
 
@@ -19,6 +23,12 @@ module cpu (
     input  wire        imem_we,
     input  wire [6:0]  imem_waddr,
     input  wire [15:0] imem_wdata,
+
+    // Port bus
+    output wire [4:0]  io_addr,
+    output wire        io_we,
+    output reg  [7:0]  io_wdata,
+    input  wire [7:0]  io_rdata,
 
     // Debug and test outputs
     output wire [6:0]  pc_o,
@@ -53,6 +63,38 @@ module cpu (
 
     wire [7:0] a = regs[rd];
     wire [7:0] b = regs[rs];
+
+    localparam OP_SYS   = 4'h0;
+    localparam OP_LDI   = 4'h1;
+    localparam OP_ALU   = 4'h2;
+    localparam OP_SHIFT = 4'h3;
+    localparam OP_IN    = 4'h4;
+    localparam OP_OUT   = 4'h5;
+    localparam OP_BIT   = 4'h6;   // SETB, CLRB
+    localparam OP_SKIPB = 4'h7;
+
+    // ---------------------------------------------------------------
+    // Port bus
+    // ---------------------------------------------------------------
+    wire running = rst_n && !halted;
+
+    // OUT, SETB and CLRB write a port. IN and SKIPB only read it.
+    assign io_addr = instr[4:0];
+    assign io_we   = running && (op == OP_OUT || op == OP_BIT);
+
+    wire [2:0] bit_n    = instr[10:8];
+    wire [7:0] bit_mask = 8'd1 << bit_n;
+
+    always @* begin
+        if (op == OP_BIT)
+            io_wdata = instr[11] ? (io_rdata |  bit_mask)    // SETB
+                                 : (io_rdata & ~bit_mask);   // CLRB
+        else
+            io_wdata = a;                                    // OUT: rs is in [11:9]
+    end
+
+    // SKIPB: skip the next instruction if the tested bit equals level
+    wire skip_taken = (op == OP_SKIPB) && (io_rdata[bit_n] == instr[11]);
 
     // ---------------------------------------------------------------
     // ALU (opcode 0x2)
@@ -125,7 +167,7 @@ module cpu (
             pc <= pc + 7'd1;            // default: next instruction
 
             case (op)
-                4'h0: begin
+                OP_SYS: begin
                     if (misc == 4'd2) begin   // HALT
                         halted <= 1'b1;
                         pc     <= pc;
@@ -133,15 +175,15 @@ module cpu (
                     // NOP (and RET until step 2.3) fall through
                 end
 
-                4'h1: regs[rd] <= imm8;       // LDI
+                OP_LDI: regs[rd] <= imm8;
 
-                4'h2: begin                   // ALU register to register
+                OP_ALU: begin
                     if (alu_writes_reg) regs[rd] <= alu_out[7:0];
                     if (alu_sets_z)     flag_z   <= (alu_out[7:0] == 8'd0);
                     if (alu_sets_c)     flag_c   <= alu_out[8];
                 end
 
-                4'h3: begin                   // SHL, SHR
+                OP_SHIFT: begin
                     if (shr) begin
                         regs[rd] <= {1'b0, a[7:1]};
                         flag_c   <= a[0];
@@ -151,7 +193,16 @@ module cpu (
                     end
                 end
 
-                default: ;                    // 0x4 to 0xF: NOP for now
+                OP_IN: regs[rd] <= io_rdata;
+
+                // OUT, SETB and CLRB write through the port bus (io_we).
+                OP_OUT, OP_BIT: ;
+
+                OP_SKIPB: begin
+                    if (skip_taken) pc <= pc + 7'd2;
+                end
+
+                default: ;                    // 0x8 to 0xF: NOP for now
             endcase
         end
     end
