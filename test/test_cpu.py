@@ -39,15 +39,19 @@ async def start_clock(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
 
 
-async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None):
+async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=None):
     """Reset the CPU, load the program, run until HALT and return a State.
 
     program is a list of words loaded from address 0. at is an optional dict
     {address: [words]} for code placed elsewhere (subroutines, jump targets).
     Unused memory holds jump-to-self, so running off the end of a program hangs.
+    inputs, if given, is a function cycle -> (ui_in, uio_in) that sets the input pins
+    for every cycle (cycle 0 is the first instruction), replacing ui_in and uio_in.
     """
     dut.rst_n.value = 0
     dut.imem_we.value = 0
+    if inputs is not None:
+        ui_in, uio_in = inputs(0)
     dut.ui_in.value = ui_in
     dut.uio_in.value = uio_in
     await FallingEdge(dut.clk)
@@ -75,6 +79,8 @@ async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None):
     while not int(dut.halted.value):
         await FallingEdge(dut.clk)
         cycles += 1
+        if inputs is not None:
+            dut.ui_in.value, dut.uio_in.value = inputs(cycles)
         assert cycles <= max_cycles, f"program did not halt within {max_cycles} cycles (pc={int(dut.pc.value)})"
     return State(dut, cycles)
 
