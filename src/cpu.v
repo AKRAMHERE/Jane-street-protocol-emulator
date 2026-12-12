@@ -1,9 +1,18 @@
-// Protocol emulator CPU core, steps 2.1 and 2.2
+// Protocol emulator CPU core, steps 2.1 to 2.3
 //
-// Implemented: NOP, HALT, LDI, ADD, SUB, AND, OR, XOR, CMP, MOV, SHL, SHR,
-// IN, OUT, SETB, CLRB, SKIPB.
-// Opcodes 0x8 to 0xD (WAIT, DJNZ, JMP, BZ/BNZ/BC, CALL) and RET are decoded
-// as NOP until step 2.3.
+// Implemented: NOP, HALT, RET, LDI, ADD, SUB, AND, OR, XOR, CMP, MOV, SHL,
+// SHR, IN, OUT, SETB, CLRB, SKIPB, WAIT, DJNZ, JMP, BZ, BNZ, BC, CALL.
+// Opcodes 0xD to 0xF are reserved and act as NOP.
+//
+// Control flow details:
+//   WAIT n   takes exactly n cycles in total; n = 0 behaves like n = 1.
+//   DJNZ     decrements rd, then jumps if the new value is not zero.
+//            rd = 0 on entry wraps to 255, so the loop runs 256 times.
+//            The flags are not changed.
+//   BZ/BNZ/BC  condition 3 is reserved and never jumps.
+//   CALL/RET   4-entry return stack. There is no overflow or underflow
+//            check: nesting deeper than 4 calls overwrites the oldest
+//            return address.
 //
 // Encoding: see the Encoding tab of the pin map spreadsheet.
 // Timing: one instruction per clock cycle.
@@ -47,6 +56,9 @@ module cpu (
     reg        flag_c;
     reg        halted;
     reg [15:0] imem [0:127];
+    reg [7:0]  wait_left;         // cycles still to wait inside a WAIT
+    reg [6:0]  stack [0:3];       // return addresses
+    reg [1:0]  sp;                // next free stack entry (wraps)
 
     // ---------------------------------------------------------------
     // Fetch and decode
@@ -72,6 +84,11 @@ module cpu (
     localparam OP_OUT   = 4'h5;
     localparam OP_BIT   = 4'h6;   // SETB, CLRB
     localparam OP_SKIPB = 4'h7;
+    localparam OP_WAIT  = 4'h8;
+    localparam OP_DJNZ  = 4'h9;
+    localparam OP_JMP   = 4'hA;
+    localparam OP_BR    = 4'hB;   // BZ, BNZ, BC
+    localparam OP_CALL  = 4'hC;
 
     // ---------------------------------------------------------------
     // Port bus
@@ -95,6 +112,23 @@ module cpu (
 
     // SKIPB: skip the next instruction if the tested bit equals level
     wire skip_taken = (op == OP_SKIPB) && (io_rdata[bit_n] == instr[11]);
+
+    // ---------------------------------------------------------------
+    // Jumps and branches
+    // ---------------------------------------------------------------
+    wire [6:0] target = instr[6:0];
+
+    reg br_taken;
+    always @* begin
+        case (instr[11:10])
+            2'd0:    br_taken = flag_z;      // BZ
+            2'd1:    br_taken = !flag_z;     // BNZ
+            2'd2:    br_taken = flag_c;      // BC
+            default: br_taken = 1'b0;        // reserved
+        endcase
+    end
+
+    wire [7:0] djnz_new = a - 8'd1;
 
     // ---------------------------------------------------------------
     // ALU (opcode 0x2)
@@ -161,18 +195,27 @@ module cpu (
             flag_z <= 1'b0;
             flag_c <= 1'b0;
             halted <= 1'b0;
+            wait_left <= 8'd0;
+            sp     <= 2'd0;
             for (i = 0; i < 8; i = i + 1)
                 regs[i] <= 8'd0;
+        end else if (!halted && wait_left != 8'd0) begin
+            // Inside a WAIT: count down and advance on the last cycle.
+            wait_left <= wait_left - 8'd1;
+            if (wait_left == 8'd1) pc <= pc + 7'd1;
         end else if (!halted) begin
             pc <= pc + 7'd1;            // default: next instruction
 
             case (op)
                 OP_SYS: begin
-                    if (misc == 4'd2) begin   // HALT
+                    if (misc == 4'd1) begin   // RET
+                        pc <= stack[sp - 2'd1];
+                        sp <= sp - 2'd1;
+                    end else if (misc == 4'd2) begin   // HALT
                         halted <= 1'b1;
                         pc     <= pc;
                     end
-                    // NOP (and RET until step 2.3) fall through
+                    // anything else is NOP
                 end
 
                 OP_LDI: regs[rd] <= imm8;
@@ -202,7 +245,31 @@ module cpu (
                     if (skip_taken) pc <= pc + 7'd2;
                 end
 
-                default: ;                    // 0x8 to 0xF: NOP for now
+                OP_WAIT: begin
+                    if (imm8 > 8'd1) begin    // n <= 1 behaves like NOP
+                        wait_left <= imm8 - 8'd1;
+                        pc        <= pc;      // stay on the WAIT
+                    end
+                end
+
+                OP_DJNZ: begin
+                    regs[rd] <= djnz_new;
+                    if (djnz_new != 8'd0) pc <= target;
+                end
+
+                OP_JMP: pc <= target;
+
+                OP_BR: begin
+                    if (br_taken) pc <= target;
+                end
+
+                OP_CALL: begin
+                    stack[sp] <= pc + 7'd1;
+                    sp        <= sp + 2'd1;
+                    pc        <= target;
+                end
+
+                default: ;                    // 0xD to 0xF: reserved, NOP
             endcase
         end
     end
