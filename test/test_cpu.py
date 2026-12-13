@@ -39,7 +39,7 @@ async def start_clock(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
 
 
-async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=None):
+async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=None, probe=None):
     """Reset the CPU, load the program, run until HALT and return a State.
 
     program is a list of words loaded from address 0. at is an optional dict
@@ -47,6 +47,8 @@ async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=
     Unused memory holds jump-to-self, so running off the end of a program hangs.
     inputs, if given, is a function cycle -> (ui_in, uio_in) that sets the input pins
     for every cycle (cycle 0 is the first instruction), replacing ui_in and uio_in.
+    probe, if given, is called as probe(cycle, dut) at the start and after every cycle,
+    to record pins as they change. A write by the instruction in cycle k is seen at k + 1.
     """
     dut.rst_n.value = 0
     dut.imem_we.value = 0
@@ -76,9 +78,13 @@ async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=
 
     dut.rst_n.value = 1          # the next rising edge runs instruction 0
     cycles = 0
+    if probe is not None:
+        probe(0, dut)
     while not int(dut.halted.value):
         await FallingEdge(dut.clk)
         cycles += 1
+        if probe is not None:
+            probe(cycles, dut)
         if inputs is not None:
             dut.ui_in.value, dut.uio_in.value = inputs(cycles)
         assert cycles <= max_cycles, f"program did not halt within {max_cycles} cycles (pc={int(dut.pc.value)})"

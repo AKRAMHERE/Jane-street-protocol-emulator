@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -183,6 +184,85 @@ class Outputs(unittest.TestCase):
         self.assertEqual(w[0], isa.setb(isa.POUT, 0))
         self.assertEqual(w[-1], isa.ret())
         self.assertEqual(len(w), 9)
+
+
+class Include(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+
+    def write(self, name, text):
+        path = os.path.join(self.dir.name, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def build(self, main_text):
+        path = self.write("main.asm", main_text)
+        return asm.assemble(main_text, path)[0]
+
+    def failures(self, main_text):
+        path = self.write("main.asm", main_text)
+        try:
+            asm.assemble(main_text, path)
+        except asm.AsmError as e:
+            return e.errors
+        return []
+
+    def test_included_code_is_inserted_where_the_directive_is(self):
+        self.write("lib.asm", "sub1: ldi r1, 7\n ret\n")
+        w = self.build('call sub1\nhalt\n.include "lib.asm"\n')
+        self.assertEqual(w, [isa.call(2), isa.halt(), isa.ldi(1, 7), isa.ret()])
+
+    def test_constants_and_labels_cross_files_both_ways(self):
+        self.write("lib.asm", "lib_start: ldi r0, MAGIC\n jmp main_end\n")
+        w = self.build(".equ MAGIC, 9\n.include \"lib.asm\"\nmain_end: halt\n")
+        self.assertEqual(w, [isa.ldi(0, 9), isa.jmp(2), isa.halt()])
+
+    def test_nested_includes_are_relative_to_the_including_file(self):
+        self.write("fw/a.asm", '.include "sub/b.asm"\n')
+        self.write("fw/sub/b.asm", "nop\n")
+        self.assertEqual(self.build('.include "fw/a.asm"\nhalt\n'), [isa.nop(), isa.halt()])
+
+    def test_same_file_may_be_included_twice_in_a_row_if_labels_do_not_clash(self):
+        self.write("one.asm", "nop\n")
+        self.assertEqual(self.build('.include "one.asm"\n.include "one.asm"\n'), [0, 0])
+
+    def test_errors_name_the_included_file_and_line(self):
+        self.write("lib.asm", "nop\nfoo r1\n")
+        errs = self.failures('.include "lib.asm"\nhalt\n')
+        self.assertEqual(len(errs), 1)
+        self.assertTrue(errs[0].startswith("lib.asm:2: unknown instruction 'foo'"), errs)
+
+    def test_duplicate_label_across_files_names_both_places(self):
+        self.write("lib.asm", "dup: nop\n")
+        main = self.write("main.asm", "")
+        errs = self.failures('dup: nop\n.include "lib.asm"\n')
+        self.assertEqual(errs, [f"lib.asm:1: 'dup' is already defined (first defined at {main} line 1)"])
+
+    def test_missing_file(self):
+        main = self.write("main.asm", "")
+        errs = self.failures('.include "nothing.asm"\n')
+        self.assertEqual(len(errs), 1)
+        self.assertTrue(errs[0].startswith(f"{main}:1: cannot read 'nothing.asm'"), errs)
+
+    def test_include_cycle(self):
+        self.write("a.asm", '.include "b.asm"\n')
+        self.write("b.asm", '.include "a.asm"\n')
+        errs = self.failures('.include "a.asm"\n')
+        self.assertTrue(any("includes itself" in e for e in errs), errs)
+
+    def test_commented_out_include_is_ignored(self):
+        self.assertEqual(self.build('; .include "nothing.asm"\nnop\n'), [isa.nop()])
+
+    def test_shipped_firmware_library_assembles(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        for rel in ("examples/uart_hello.asm",):
+            path = os.path.join(root, rel)
+            with open(path) as f:
+                words, _ = asm.assemble(f.read(), path)
+            self.assertLessEqual(len(words), 128, rel)
 
 
 if __name__ == "__main__":

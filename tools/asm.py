@@ -8,6 +8,8 @@ Syntax
     label:                    names the address of the next instruction
     .equ NAME, value          constant (value may use earlier names)
     .org addr                 continue at this address (gaps are filled with NOP)
+    .include "file.asm"       insert another file here (path relative to this file);
+                              put it after HALT so execution never runs into it
     mnemonic operands         one instruction = one word
 
 Operands
@@ -36,6 +38,7 @@ Usage
 """
 
 import argparse
+import os
 import re
 import sys
 
@@ -105,7 +108,8 @@ class AsmError(Exception):
 
 
 class Line:
-    def __init__(self, number, text, addr=None, word=None):
+    def __init__(self, number, text, addr=None, word=None, file=None):
+        self.file = file
         self.number = number
         self.text = text
         self.addr = addr
@@ -142,25 +146,67 @@ def _split_operands(text):
     return [] if not text else [p.strip() for p in text.split(",")]
 
 
-def assemble(source, filename="<input>"):
+INCLUDE_RE = re.compile(r'^\s*\.include\s+"([^"]+)"\s*(;.*)?$', re.IGNORECASE)
+MAX_INCLUDE_DEPTH = 8
+
+
+def _expand(source, filename, root_dir, stack, errors):
+    """Return [(file, line number, text)] with .include lines replaced by the file's lines."""
+    out = []
+    here = os.path.dirname(stack[-1]) if stack else root_dir
+    for number, raw in enumerate(source.splitlines(), start=1):
+        out.append((filename, number, raw))
+        m = INCLUDE_RE.match(raw)
+        if not m:
+            continue
+        path = os.path.normpath(os.path.join(here, m.group(1)))
+        shown = os.path.relpath(path, root_dir)
+        if path in stack:
+            errors.append((filename, number, f"'{shown}' includes itself (directly or through other files)"))
+        elif len(stack) >= MAX_INCLUDE_DEPTH:
+            errors.append((filename, number, f"includes are nested more than {MAX_INCLUDE_DEPTH} deep"))
+        else:
+            try:
+                with open(path) as f:
+                    text = f.read()
+            except OSError as e:
+                errors.append((filename, number, f"cannot read '{shown}': {e.strerror}"))
+                continue
+            out.extend(_expand(text, shown, root_dir, stack + [path], errors))
+    return out
+
+
+def assemble(source, filename="<input>", base_dir=None):
     """Assemble source text. Returns (words, lines).
 
     words: list of 16-bit ints from address 0 up to the last used address.
     lines: list of Line objects (with .addr and .word set where an instruction was emitted).
     Raises AsmError listing every problem found.
+    base_dir: folder that .include paths are relative to (default: the folder of
+    filename, or the current folder when the source did not come from a file).
     """
-    errors = []
+    errors = []                # (file, line number, message)
     symbols = dict(PORTS)
     defined_at = {}          # name -> line number, for the duplicate check
     lines, pending = [], []  # pending: (Line, mnemonic, operand strings)
     pc = 0
+    current = {"file": filename}
 
     def err(number, msg):
-        errors.append(f"{filename}:{number}: {msg}")
+        errors.append((current["file"], number, msg))
+
+    def where(file, number):
+        return f"line {number}" if file == current["file"] else f"{file} line {number}"
+
+    if base_dir is None:
+        base_dir = os.getcwd() if filename.startswith("<") else os.path.dirname(os.path.abspath(filename))
+    stack = [os.path.join(base_dir, os.path.basename(filename))]
+    expanded = _expand(source, filename, base_dir, stack, errors)
 
     # ---- pass 1: labels, constants, addresses ----
-    for number, raw in enumerate(source.splitlines(), start=1):
-        line = Line(number, raw.rstrip())
+    for file, number, raw in expanded:
+        current["file"] = file
+        line = Line(number, raw.rstrip(), file=file)
         lines.append(line)
         text = raw.split(";", 1)[0]
 
@@ -172,11 +218,11 @@ def assemble(source, filename="<input>"):
             if _is_reserved(name):
                 err(number, f"'{name}' is an instruction or register name, so it cannot be a label")
             elif name in symbols:
-                where = f" (first defined at line {defined_at[name]})" if name in defined_at else " (it is a port name)"
-                err(number, f"'{name}' is already defined{where}")
+                note = f" (first defined at {where(*defined_at[name])})" if name in defined_at else " (it is a port name)"
+                err(number, f"'{name}' is already defined{note}")
             else:
                 symbols[name] = pc
-                defined_at[name] = number
+                defined_at[name] = (file, number)
 
         text = text.strip()
         if not text:
@@ -199,7 +245,7 @@ def assemble(source, filename="<input>"):
                 continue
             try:
                 symbols[name] = _evaluate(parts[1], symbols)
-                defined_at[name] = number
+                defined_at[name] = (file, number)
             except ValueError as e:
                 err(number, f".equ {name}: {e}")
             continue
@@ -218,6 +264,9 @@ def assemble(source, filename="<input>"):
                 pc = target
             continue
 
+        if head_lower == ".include":
+            continue                                        # already expanded
+
         if head_lower.startswith("."):
             err(number, f"unknown directive '{head}'")
             continue
@@ -235,6 +284,7 @@ def assemble(source, filename="<input>"):
 
     # ---- pass 2: encode ----
     for line, mnemonic, operands in pending:
+        current["file"] = line.file
         kinds, encode = INSTRUCTIONS[mnemonic]
         if len(operands) != len(kinds):
             err(line.number, f"'{mnemonic}' takes {len(kinds)} operand(s), got {len(operands)}")
@@ -267,8 +317,8 @@ def assemble(source, filename="<input>"):
             line.word = encode(*values)
 
     if errors:
-        errors.sort(key=lambda e: int(e.split(":")[1]))
-        raise AsmError(errors)
+        errors.sort(key=lambda e: (e[0] != filename, e[0], e[1]))
+        raise AsmError([f"{f}:{n}: {m}" for f, n, m in errors])
 
     words = []
     for line in lines:
