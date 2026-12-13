@@ -71,3 +71,28 @@ def frame_edges(wave, start, cycles_per_bit, data_bits=8):
     """Cycles of every edge from the start edge up to the end of the stop bit."""
     end = start + round((data_bits + 1) * cycles_per_bit)
     return [c for c, _ in edges(wave) if start <= c <= end]
+
+
+def line(frames, length, t=CYCLES_PER_BIT, low=(), data_bits=8):
+    """What a host sends on the RX line: one level per clock cycle, high when idle.
+
+    frames: [(start_cycle, byte)] or [(start_cycle, byte, stop_level)]. A stop_level of 0
+            makes a framing error. Bit k of a frame starts round(k * t) cycles after
+            the start edge, so t can be fractional or differ from the receiver's
+            521 (to test baud-rate tolerance).
+    low:    [(first_cycle, last_cycle)] extra stretches held low (glitches, a break).
+    """
+    levels = [1] * length
+    for frame in frames:
+        start, byte = frame[0], frame[1]
+        stop = frame[2] if len(frame) > 2 else 1
+        bits = [0] + [(byte >> k) & 1 for k in range(data_bits)] + [stop]
+        for k, b in enumerate(bits):
+            first = start + round(k * t)
+            last = start + round((k + 1) * t)
+            for c in range(first, min(last, length)):
+                levels[c] = b
+    for first, last in low:
+        for c in range(first, min(last + 1, length)):
+            levels[c] = 0
+    return levels
