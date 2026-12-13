@@ -13,7 +13,7 @@ COMPILE_ARGS += -g2012
 SIM_BUILD = sim_build/cpu
 
 COCOTB_TOPLEVEL = tb_cpu
-COCOTB_TEST_MODULES = test_cpu,test_asm_e2e,test_diff,test_uart_rtl,test_uart_rx_rtl
+COCOTB_TEST_MODULES = test_cpu,test_asm_e2e,test_diff,test_uart_rtl,test_uart_rx_rtl,test_spi_rtl
 
 # let the tests import tools/isa.py
 export PYTHONPATH := $(PWD)/../tools:$(PYTHONPATH)
