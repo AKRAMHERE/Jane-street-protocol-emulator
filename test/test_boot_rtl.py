@@ -328,3 +328,15 @@ async def test_cpu_sees_a_one_word_program_when_boot_en_drops_early(dut):
     await run_until_halt(dut)
     assert int(dut.pc.value) == 0, "the CPU did not start at the new word 0"
     assert reg(dut, 1) == 0, "the old word 0 ran: the CPU started before the last write landed"
+
+
+@cocotb.test()
+async def test_crc_program_loaded_through_the_pins(dut):
+    """The CRC example (about 60 words, USB CRC-5 and CRC-16) loaded over the boot pins and run."""
+    words = assemble_file("crc_demo.asm")
+    await start(dut)
+    await load(dut, words)
+    await run_until_halt(dut, limit=2000)
+    assert (reg(dut, 1), reg(dut, 2)) == (0xDD, 0x94), "USB data CRC-16 of 80 06 00 01 00 00 40 00"
+    assert reg(dut, 6) == 0x09, "CRC-5 of a SETUP token to address 5, endpoint 3"
+    assert int(dut.uo_out.value) == 0xDD and int(dut.uio_out.value) == 0x94
