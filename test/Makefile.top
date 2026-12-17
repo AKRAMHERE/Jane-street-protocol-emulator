@@ -1,0 +1,16 @@
+# cocotb tests of the Tiny Tapeout top module (step 8.1), RTL only.
+# Run from the test folder:
+#   make -B -f Makefile.top
+# The CI workflow uses test/Makefile (the Tiny Tapeout one), which runs the same test.py.
+
+SIM ?= icarus
+TOPLEVEL_LANG ?= verilog
+SRC_DIR = $(PWD)/../src
+
+VERILOG_SOURCES += $(SRC_DIR)/tt_um_akramhere_protocol_emu.v $(SRC_DIR)/emulator.v $(SRC_DIR)/loader.v $(SRC_DIR)/cpu.v $(SRC_DIR)/io_ports.v $(PWD)/tb.v
+
+SIM_BUILD = sim_build/top
+COCOTB_TOPLEVEL = tb
+COCOTB_TEST_MODULES = test
+
+include $(shell cocotb-config --makefiles)/Makefile.sim

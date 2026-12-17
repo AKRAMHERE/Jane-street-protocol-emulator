@@ -1,56 +1,60 @@
 # Tiny Tapeout project information
 project:
-  title:        "Protocol Emulator"      # Project title
-  author:       "Syed Akram Ameer Abbas"      # Your name
-  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Reprogrammable protocol emulator CPU (UART/SPI/I2C, USB LS, 10BASE-T)"      # One line description of what your project does
-  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
+  title:        "Protocol emulator: tiny exact-cycle CPU for bit-banged protocols"
+  author:       "AKRAMHERE"
+  discord:      ""
+  description:  "A small CPU with exact cycle counts, loaded over 3 pins, that speaks UART, SPI and other wire protocols from firmware"
+  language:     "Verilog"
+  clock_hz:     60000000       # 60 MHz
 
-  # How many tiles your design occupies? A single tile is about 202x155 uM.
-  tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+  # How many tiles your design occupies?
+  tiles: "8x4"
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_example"
+  top_module:  "tt_um_akramhere_protocol_emu"
 
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.
-  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  # Don't forget to also update PROJECT_SOURCES in test/Makefile.
   source_files:
-    - "project.v"
+    - "tt_um_akramhere_protocol_emu.v"
+    - "emulator.v"
+    - "loader.v"
+    - "cpu.v"
+    - "io_ports.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
-# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCK).
 pinout:
   # Inputs
-  ui[0]: "A0"
-  ui[1]: "A1"
-  ui[2]: "A2"
-  ui[3]: "A3"
-  ui[4]: "A4"
-  ui[5]: "A5"
-  ui[6]: "A6"
-  ui[7]: "A7"
+  ui[0]: "PIN_IN[0]: program input (UART RX in the examples)"
+  ui[1]: "PIN_IN[1]: program input (SPI MISO in the examples)"
+  ui[2]: "PIN_IN[2]: program input"
+  ui[3]: "PIN_IN[3]: program input"
+  ui[4]: "PIN_IN[4]: program input"
+  ui[5]: "BOOT_CLK: program loader clock"
+  ui[6]: "BOOT_DATA: program loader data, MSB first"
+  ui[7]: "BOOT_EN: high while loading a program"
 
   # Outputs
-  uo[0]: "SUM0"
-  uo[1]: "SUM1"
-  uo[2]: "SUM2"
-  uo[3]: "SUM3"
-  uo[4]: "SUM4"
-  uo[5]: "SUM5"
-  uo[6]: "SUM6"
-  uo[7]: "SUM7"
+  uo[0]: "POUT[0]: program output (UART TX in the examples)"
+  uo[1]: "POUT[1]: program output (SPI SCK in the examples)"
+  uo[2]: "POUT[2]: program output (SPI MOSI in the examples)"
+  uo[3]: "POUT[3]: program output (SPI CS in the examples)"
+  uo[4]: "POUT[4]: program output"
+  uo[5]: "POUT[5]: program output"
+  uo[6]: "POUT[6]: program output"
+  uo[7]: "POUT[7]: program output"
 
   # Bidirectional pins
-  uio[0]: "B0"
-  uio[1]: "B1"
-  uio[2]: "B2"
-  uio[3]: "B3"
-  uio[4]: "B4"
-  uio[5]: "B5"
-  uio[6]: "B6"
-  uio[7]: "B7"
+  uio[0]: "UIO[0]: program input or output, direction set by the program"
+  uio[1]: "UIO[1]: program input or output, direction set by the program"
+  uio[2]: "UIO[2]: program input or output, direction set by the program"
+  uio[3]: "UIO[3]: program input or output, direction set by the program"
+  uio[4]: "UIO[4]: program input or output, direction set by the program"
+  uio[5]: "UIO[5]: program input or output, direction set by the program"
+  uio[6]: "UIO[6]: program input or output, direction set by the program"
+  uio[7]: "UIO[7]: program input or output, direction set by the program"
 
 # Do not change!
 yaml_version: 6

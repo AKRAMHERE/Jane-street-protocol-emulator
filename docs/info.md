@@ -1,29 +1,51 @@
-<!---
-
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
--->
-
 ## How it works
 
-**Current state.** The repository currently contains the unmodified Tiny Tapeout example design (`tt_um_example` in `src/project.v`). It is combinational and does not use the clock:
+The chip is a very small CPU whose only job is to wiggle pins at exactly the right moments, so that firmware can speak a wire protocol (UART, SPI and so on) in software. This technique is called bit-banging. Protocols live in the program you load, not in the silicon.
 
-- `ui[7:0]` is input A.
-- `uio[7:0]` is input B. The bidirectional pins are configured as inputs only.
-- `uo[7:0]` is the sum A + B, truncated to 8 bits (carry-out is discarded).
-- `clk`, `rst_n` and `ena` are not used.
+What makes it suitable for protocols is that time is exact:
 
-**Planned design (not implemented yet).** This repository is an entry for Jane Street's protocol emulator ASIC competition. The target is a small reprogrammable CPU whose instruction set is built for pin I/O (read pins, write pins, count cycles, branch), so protocols are implemented in firmware rather than fixed in hardware. Planned protocols: UART, SPI and I2C first, then low-speed USB and 10BASE-T Ethernet as stretch goals. Small hardware helpers (shift register, CRC unit, Manchester/NRZI codec) are planned for the protocols that are too fast for firmware at a 60 MHz clock. The planned architecture may change as the design is built. This file will be updated with the real architecture, instruction set and pin map.
+* Every instruction takes a fixed number of clock cycles. Most take 1. `WAIT n` takes n. A skip that skips makes the pair cost 1.
+* There are no interrupts, no caches and one thread, so every path through a program has a cycle count you can work out by adding up instructions.
+* Changing an output pin is one instruction (`SETB` / `CLRB`), and reading one is one instruction (`SKIPB`).
+
+The CPU has 16-bit instructions, 8 registers of 8 bits (R0 to R7), a 7-bit program counter, a 128-word program memory made of flip-flops, flags Z and C, and a 4-entry return stack. There are 25 instructions: moves, add, subtract, and, or, xor, compare, shifts, bit set and clear, bit skip, wait, loop, jump, branch, call and return.
+
+Pin access goes through five ports: `PIN_IN` (ui[7:0]), `UIO_IN` (uio[7:0]), `POUT` (uo[7:0]), `UIO_OUT` and `UIO_DIR` (uio direction, 1 = output).
+
+### Loading a program
+
+The program memory is filled over three input pins, with no host CPU on the chip:
+
+| Pin | Name | Meaning |
+|---|---|---|
+| ui[5] | BOOT_CLK | one bit is taken on every rising edge |
+| ui[6] | BOOT_DATA | the bit, most significant bit of each 16-bit word first |
+| ui[7] | BOOT_EN | high while loading |
+
+While BOOT_EN is high the CPU and the output pins are held in reset, so every output is low and every uio pin is an input. Words go to addresses 0, 1, 2 and so on. The address restarts at 0 each time BOOT_EN rises. A partial word is dropped and words past the 128th are ignored. When BOOT_EN falls, the program starts at address 0. The memory is not cleared by a load, so the host pads the program to 128 words with jump-to-self (`tools/boot.py` does this). The minimum BOOT_CLK period is 4 clock cycles. A full 2,048-bit load takes 273 microseconds at 60 MHz with a period of 8 cycles.
+
+### Cycle budgets
+
+The clock divided by the bit rate is the number of instructions available per protocol bit. At 60 MHz:
+
+| Protocol | Bit rate | Cycles per bit |
+|---|---|---|
+| UART | 115200 | 521 |
+| I2C | 400 kHz | 150 |
+| SPI | 1 MHz | 60 |
+| USB low speed | 1.5 Mbit/s | 40 |
+
+The firmware in `firmware/` gives UART TX, UART RX, SPI and three CRC routines that run in constant time: a CRC of up to 8 bits sent LSB first (USB CRC-5), a 16-bit CRC sent LSB first (USB data packets), and an 8-bit CRC sent MSB first (I2C/SMBus).
 
 ## How to test
 
-**Current state.** Apply two 8-bit values to `ui[7:0]` (A) and `uio[7:0]` (B). `uo[7:0]` shows (A + B) mod 256. The cocotb test in `test/` checks this behaviour.
+1. Write a program in assembly (see `examples/`) and assemble it with `tools/asm.py`.
+2. Turn it into pin waveforms with `tools/boot.py`, for example `python3 tools/boot.py examples/uart_hello.asm --wave wave.txt --period 8`. Each line is `boot_clk boot_data boot_en` for one clock cycle.
+3. Drive ui[5], ui[6] and ui[7] with that waveform, with the other input pins quiet. Hold BOOT_EN low afterwards.
+4. The program runs. For `uart_hello.asm`, uo[0] sends "Hello" and a newline at 115200 baud when the clock is 60 MHz.
 
-**Planned.** Testing will use cocotb and Verilator, with assembly programs for each protocol run on the CPU and checked against protocol models. A verification write-up will be added to this repository.
+The `test/` folder has a cocotb test of the top module (`test/test.py`) that does exactly this on the simulated chip. Run it with `make -B` in `test/`.
 
 ## External hardware
 
-None at the moment. The USB and Ethernet stretch goals will need external parts on a real board (for example USB pull-ups and Ethernet magnetics). They will be listed here if those goals are implemented.
+None is required. To use a protocol, connect the pins your program uses to the other device: for the example programs, UART RX on ui[0], UART TX on uo[0], SPI MISO on ui[1], SCK on uo[1], MOSI on uo[2] and CS on uo[3]. A microcontroller or a logic analyzer is enough to load a program and watch the output.
