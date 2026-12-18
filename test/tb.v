@@ -1,5 +1,5 @@
 // Testbench for the Tiny Tapeout top module (used by test/Makefile and test/test.py).
-// The same file works for RTL and gate-level simulation.
+// The same file works for RTL and gate-level simulation (the IHP netlist has no power pins).
 `default_nettype none
 `timescale 1ns / 1ps
 
@@ -21,16 +21,8 @@ module tb ();
   wire [7:0] uo_out;
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
-`ifdef GL_TEST
-  wire VPWR = 1'b1;
-  wire VGND = 1'b0;
-`endif
 
   tt_um_akramhere_protocol_emu user_project (
-`ifdef GL_TEST
-      .VPWR(VPWR),
-      .VGND(VGND),
-`endif
       .ui_in  (ui_in),    // Dedicated inputs
       .uo_out (uo_out),   // Dedicated outputs
       .uio_in (uio_in),   // IOs: Input path
