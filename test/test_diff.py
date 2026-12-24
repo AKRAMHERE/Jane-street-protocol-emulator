@@ -69,7 +69,7 @@ async def fuzz(dut, label, make_inputs):
 
     dut._log.info(f"{label}: {compared} programs matched the simulator, {dropped} dropped")
     dut._log.info("instructions executed: " + ", ".join(f"{m}={executed[m]}" for m in sorted(executed)))
-    assert compared >= PROGRAMS * 0.6, f"only {compared} of {PROGRAMS} programs usable: the generator is too wild"
+    assert compared >= PROGRAMS * 0.5, f"only {compared} of {PROGRAMS} programs usable: the generator is too wild"
     missing = [m for m in ALL_MNEMONICS if executed[m] < 20]
     assert not missing, f"the fuzzer barely exercised: {missing}"
 

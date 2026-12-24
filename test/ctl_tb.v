@@ -8,10 +8,10 @@ module ctl_tb;
     reg         clk = 0;
     reg         rst_n = 0;
     reg         we = 0;
-    reg  [6:0]  waddr = 0;
+    reg  [7:0]  waddr = 0;
     reg  [15:0] wdata = 0;
 
-    wire [6:0]  pc;
+    wire [7:0]  pc;
     wire        halted, flag_z, flag_c;
     wire [63:0] regs;
     wire [4:0]  io_addr;
@@ -45,21 +45,21 @@ module ctl_tb;
         WAIT = {4'h8, 4'h0, cycles};
     endfunction
 
-    function [15:0] DJNZ(input [2:0] rd, input [6:0] addr);
-        DJNZ = {4'h9, rd, 2'b00, addr};
+    function [15:0] DJNZ(input [2:0] rd, input [7:0] addr);
+        DJNZ = {4'h9, rd, 1'b0, addr};
     endfunction
 
-    function [15:0] JMP(input [6:0] addr);
-        JMP = {4'hA, 5'b00000, addr};
+    function [15:0] JMP(input [7:0] addr);
+        JMP = {4'hA, 4'b0000, addr};
     endfunction
 
     // cond: 0 = BZ, 1 = BNZ, 2 = BC, 3 = reserved
-    function [15:0] BR(input [1:0] cond, input [6:0] addr);
-        BR = {4'hB, cond, 3'b000, addr};
+    function [15:0] BR(input [1:0] cond, input [7:0] addr);
+        BR = {4'hB, cond, 2'b00, addr};
     endfunction
 
-    function [15:0] CALL(input [6:0] addr);
-        CALL = {4'hC, 5'b00000, addr};
+    function [15:0] CALL(input [7:0] addr);
+        CALL = {4'hC, 4'b0000, addr};
     endfunction
 
     localparam [15:0] RET  = 16'h0001;
@@ -72,7 +72,7 @@ module ctl_tb;
     // ---- helpers ----
     task load(input [15:0] w);
         begin
-            we = 1; waddr = n[6:0]; wdata = w;
+            we = 1; waddr = n[7:0]; wdata = w;
             @(posedge clk); #1;
             we = 0;
             n = n + 1;
@@ -100,7 +100,7 @@ module ctl_tb;
     endtask
 
     // Run n clock cycles, then check the program counter.
-    task run_pc(input integer cycles, input [6:0] want, input [255:0] what);
+    task run_pc(input integer cycles, input [7:0] want, input [255:0] what);
         begin
             repeat (cycles) @(posedge clk);
             #1;
@@ -159,17 +159,17 @@ module ctl_tb;
         load(WAIT(3));            // 2: three cycles
         load(HALT);               // 3
         go;
-        run_pc(1, 7'd1, "WAIT 1");
-        run_pc(1, 7'd2, "WAIT 0");
-        run_pc(2, 7'd2, "WAIT 3 still waiting");   // cycles 3 and 4
-        run_pc(1, 7'd3, "WAIT 3 done");            // cycle 5
+        run_pc(1, 8'd1, "WAIT 1");
+        run_pc(1, 8'd2, "WAIT 0");
+        run_pc(2, 8'd2, "WAIT 3 still waiting");   // cycles 3 and 4
+        run_pc(1, 8'd3, "WAIT 3 done");            // cycle 5
 
         new_test;
         load(WAIT(255));          // 0
         load(HALT);               // 1
         go;
-        run_pc(254, 7'd0, "WAIT 255 still waiting");
-        run_pc(1,   7'd1, "WAIT 255 done");
+        run_pc(254, 8'd0, "WAIT 255 still waiting");
+        run_pc(1,   8'd1, "WAIT 255 done");
 
         // ---------------------------------------------------------
         // Test 2: DJNZ counted loop

@@ -15,14 +15,14 @@ module tb_cpu ();
     reg        clk = 0;
     reg        rst_n = 0;
     reg        imem_we = 0;
-    reg [6:0]  imem_waddr = 0;
+    reg [7:0]  imem_waddr = 0;
     reg [15:0] imem_wdata = 0;
     reg [7:0]  ui_in = 0;
     reg [7:0]  uio_in = 0;
 
     // Observed by the test
     wire [7:0]  uo_out, uio_out, uio_oe;
-    wire [6:0]  pc;
+    wire [7:0]  pc;
     wire        halted, flag_z, flag_c;
     wire [63:0] regs;
 

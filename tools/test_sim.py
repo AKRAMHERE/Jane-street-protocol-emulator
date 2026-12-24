@@ -160,16 +160,57 @@ class Control(unittest.TestCase):
         cpu.run()
         self.assertEqual(cpu.pc, 1)
 
-    def test_pc_wraps_at_128(self):
-        cpu = sim.CPU([isa.jmp(127)])
-        cpu.imem[127] = isa.ldi(0, 9)
+    def test_pc_wraps_at_256(self):
+        cpu = sim.CPU([isa.jmp(255)])
+        cpu.imem[255] = isa.ldi(0, 9)
         cpu.step()
         cpu.step()
-        self.assertEqual((cpu.regs[0], cpu.pc), (9, 0), "after address 127 the pc wraps to 0")
+        self.assertEqual((cpu.regs[0], cpu.pc), (9, 0), "after address 255 the pc wraps to 0")
 
     def test_strict_ret_on_empty_stack_is_an_error(self):
         with self.assertRaises(sim.SimError):
             run("ret")
+
+FAR = """
+            ldi  r0, 0
+            call fn                 ; call to 200
+            ldi  r2, 3
+    lo:     djnz r2, lo
+            jmp  hi                 ; jump to 210
+    done:   halt
+            .org 200
+    fn:     ldi  r0, 7
+            ret
+            .org 210
+    hi:     ldi  r3, 5
+            ldi  r4, 3
+    spin3:  djnz r4, spin3          ; djnz to its own address (213)
+            cmp  r3, r3
+            bz   z                  ; bz to 218
+            halt
+            .org 218
+    z:      ldi  r5, 9
+            ldi  r6, 1
+            cmp  r6, r5             ; 1 < 9: carry set
+            bc   far_c              ; bc to 225
+            halt
+            .org 225
+    far_c:  ldi  r7, 4
+            bnz  back               ; bnz to a low address (the flag is still set from the cmp)
+            halt
+    back:   jmp  done
+"""
+
+
+class FarTargets(unittest.TestCase):
+    def test_every_jump_kind_above_127(self):
+        words = asm.assemble(FAR)[0]
+        cpu = sim.CPU(words)
+        self.assertEqual(cpu.run(), "halted")
+        self.assertEqual(cpu.regs, [7, 0, 0, 5, 0, 9, 1, 4])
+        self.assertEqual(cpu.pc, words.index(isa.halt()))
+        self.assertLess(cpu.pc, 128)
+        self.assertTrue(any((w >> 12) in (0x9, 0xA, 0xB, 0xC) and (w & 0xFF) >= 128 for w in words))
 
 
 class RunReasons(unittest.TestCase):
@@ -183,7 +224,7 @@ class RunReasons(unittest.TestCase):
 
     def test_oversize_program_rejected(self):
         with self.assertRaises(sim.SimError):
-            sim.CPU([0] * 129)
+            sim.CPU([0] * 257)
 
     def test_trace_lines(self):
         cpu = sim.CPU(asm.assemble("ldi r1, 3\nsetb POUT, 2\nhalt")[0])
@@ -210,7 +251,7 @@ class Disassembler(unittest.TestCase):
             state = [rng.randrange(256) for _ in range(8)]
             ins = (rng.randrange(256), rng.randrange(256))
             flags = (rng.randrange(2), rng.randrange(2))
-            pc = rng.randrange(128)
+            pc = rng.randrange(256)
             snaps = []
             for w in (word, twin):
                 cpu = sim.CPU([0] * 0, inputs=ins)

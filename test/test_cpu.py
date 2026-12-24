@@ -59,17 +59,17 @@ async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=
     await FallingEdge(dut.clk)
     await FallingEdge(dut.clk)
 
-    # Fill all 128 words: the program and any extra chunks, and a jump-to-self
+    # Fill all 256 words: the program and any extra chunks, and a jump-to-self
     # everywhere else. A program that runs into unused memory then hangs and
     # fails the test, instead of running leftovers from the previous test.
-    image = {addr: isa.jmp(addr) for addr in range(128)}
+    image = {addr: isa.jmp(addr) for addr in range(256)}
     chunks = {0: program}
     if at:
         chunks.update(at)
     for start, words in chunks.items():
         for offset, word in enumerate(words):
             image[start + offset] = word
-    for addr in range(128):
+    for addr in range(256):
         dut.imem_we.value = 1
         dut.imem_waddr.value = addr
         dut.imem_wdata.value = image[addr]

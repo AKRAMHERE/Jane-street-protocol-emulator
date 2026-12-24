@@ -45,7 +45,7 @@ def _bit(b):
 
 
 def _addr(a):
-    return _check("address", a, 0, 127)
+    return _check("address", a, 0, 255)
 
 
 # ---- system ----

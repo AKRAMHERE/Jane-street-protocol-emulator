@@ -18,7 +18,7 @@ module tb_emu ();
 
     wire [7:0]  uo_out, uio_out, uio_oe;
     wire        loading, halted, flag_z, flag_c;
-    wire [6:0]  pc;
+    wire [7:0]  pc;
     wire [63:0] regs;
 
     emulator emu_i (

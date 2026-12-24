@@ -1,6 +1,6 @@
 // Program loader (step 5.1)
 //
-// Loads the 128-word instruction memory through three input pins, so the chip
+// Loads the 256-word instruction memory through three input pins, so the chip
 // can be reprogrammed after fabrication:
 //
 //   boot_en    high while a program is being loaded
@@ -13,9 +13,9 @@
 //   * While loading, `loading` is high and the owner of this module holds the CPU
 //     in reset. When boot_en falls, the CPU starts at address 0.
 //   * A word that is not complete when boot_en falls (fewer than 16 bits) is dropped.
-//   * Words after the 128th are ignored, so a long stream cannot overwrite word 0.
+//   * Words after the 256th are ignored, so a long stream cannot overwrite word 0.
 //   * Memory that was not written keeps its old contents. After power-up that is
-//     undefined, so the host sends a full 128-word image (tools/boot.py pads it).
+//     undefined, so the host sends a full 256-word image (tools/boot.py pads it).
 //   * The three pins are asynchronous. Each goes through a two-flop synchronizer.
 //     Keep boot_clk low when idle, change boot_data while boot_clk is low, and keep
 //     both phases of boot_clk at least 2 clk cycles long (boot_clk <= clk / 4).
@@ -40,7 +40,7 @@ module loader (
 
     // Instruction memory write port (connects to cpu.v)
     output reg         imem_we,
-    output reg  [6:0]  imem_waddr,
+    output reg  [7:0]  imem_waddr,
     output reg  [15:0] imem_wdata,
 
     output wire        loading      // 1 while the CPU must be held in reset
@@ -50,7 +50,7 @@ module loader (
     reg        clk_q;               // previous value of the synchronized boot_clk
     reg [14:0] shreg;               // the first 15 bits of the word being received
     reg [3:0]  bitcnt;              // bits of the current word received so far
-    reg [7:0]  addr;                // words written so far; 128 means memory is full
+    reg [8:0]  addr;                // words written so far; 256 means memory is full
 
     wire en   = en_s[1];
     wire rise = clk_s[1] && !clk_q;
@@ -65,9 +65,9 @@ module loader (
             clk_q      <= 1'b0;
             shreg      <= 15'd0;
             bitcnt     <= 4'd0;
-            addr       <= 8'd0;
+            addr       <= 9'd0;
             imem_we    <= 1'b0;
-            imem_waddr <= 7'd0;
+            imem_waddr <= 8'd0;
             imem_wdata <= 16'd0;
         end else begin
             en_s   <= {en_s[0],  boot_en};
@@ -78,16 +78,16 @@ module loader (
 
             if (!en) begin
                 bitcnt <= 4'd0;
-                addr   <= 8'd0;
+                addr   <= 9'd0;
             end else if (rise) begin
                 shreg <= {shreg[13:0], dat_s[1]};
                 if (bitcnt == 4'd15) begin
                     bitcnt <= 4'd0;
-                    if (!addr[7]) begin
+                    if (!addr[8]) begin
                         imem_we    <= 1'b1;
-                        imem_waddr <= addr[6:0];
+                        imem_waddr <= addr[7:0];
                         imem_wdata <= {shreg, dat_s[1]};
-                        addr       <= addr + 8'd1;
+                        addr       <= addr + 9'd1;
                     end
                 end else begin
                     bitcnt <= bitcnt + 4'd1;

@@ -10,7 +10,7 @@ module loader_tb;
     reg  boot_clk = 0, boot_data = 0, boot_en = 0;
 
     wire        imem_we;
-    wire [6:0]  imem_waddr;
+    wire [7:0]  imem_waddr;
     wire [15:0] imem_wdata;
     wire        loading;
 
@@ -24,7 +24,7 @@ module loader_tb;
     always #5 clk = ~clk;
 
     // Memory model: the same write port as the CPU's instruction memory.
-    reg [15:0] mem [0:127];
+    reg [15:0] mem [0:255];
     integer writes = 0;
     integer k;
     always @(posedge clk) begin
@@ -89,7 +89,7 @@ module loader_tb;
     endtask
 
     initial begin
-        for (k = 0; k < 128; k = k + 1) mem[k] = 16'hDEAD;
+        for (k = 0; k < 256; k = k + 1) mem[k] = 16'hDEAD;
         #22 rst_n = 1;
         repeat (4) @(posedge clk);
         expect_eq("idle: loading low", loading, 0);
@@ -132,23 +132,23 @@ module loader_tb;
         expect_eq("en low: no writes", writes, 5);
         expect_eq("en low: word 0 kept", mem[0], 16'h5555);
 
-        // ---- 5. 130 words: the last two are ignored ----
+        // ---- 5. 258 words: the last two are ignored ----
         start_load;
-        for (k = 0; k < 130; k = k + 1) send_word(16'h1000 + k, 2);
+        for (k = 0; k < 258; k = k + 1) send_word(16'h1000 + k, 2);
         end_load;
         expect_eq("overlong: word 0 not overwritten", mem[0], 16'h1000);
         expect_eq("overlong: word 1 not overwritten", mem[1], 16'h1001);
-        expect_eq("overlong: word 127", mem[127], 16'h107F);
-        expect_eq("overlong: write count", writes, 5 + 128);
+        expect_eq("overlong: word 255", mem[255], 16'h10FF);
+        expect_eq("overlong: write count", writes, 5 + 256);
 
         // ---- 6. full image, slow clock (half = 9), every word checked ----
         start_load;
-        for (k = 0; k < 128; k = k + 1) send_word((k * 16'h0101) ^ 16'h9C35, 9);
+        for (k = 0; k < 256; k = k + 1) send_word((k * 16'h0101) ^ 16'h9C35, 9);
         end_load;
         begin : check_all
             integer bad;
             bad = 0;
-            for (k = 0; k < 128; k = k + 1)
+            for (k = 0; k < 256; k = k + 1)
                 if (mem[k] !== ((k * 16'h0101) ^ 16'h9C35)) bad = bad + 1;
             expect_eq("full image: wrong words", bad, 0);
         end

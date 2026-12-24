@@ -143,34 +143,34 @@ async def test_loader_speeds(dut):
 
 @cocotb.test()
 async def test_every_word_of_memory_is_written(dut):
-    """Fill memory with random words and read all 128 back from the RTL."""
+    """Fill memory with random words and read all 256 back from the RTL."""
     await start(dut)
     rng = random.Random(77)
-    words = [rng.randrange(0x10000) for _ in range(128)]
+    words = [rng.randrange(0x10000) for _ in range(256)]
     await load(dut, words, period=4)
     mem = dut.emu_i.cpu_i.imem
-    bad = [a for a in range(128) if int(mem[a].value) != words[a]]
+    bad = [a for a in range(256) if int(mem[a].value) != words[a]]
     assert bad == [], f"words differ at addresses {bad[:10]}"
 
 
 @cocotb.test()
 async def test_first_and_last_address(dut):
-    """Word 0 jumps to word 126; words 126 and 127 are the last two."""
+    """Word 0 jumps to word 254; words 254 and 255 are the last two."""
     await start(dut)
-    words = [isa.jmp(126)] + [isa.nop()] * 125 + [isa.ldi(4, 77), isa.halt()]
-    assert len(words) == 128
+    words = [isa.jmp(254)] + [isa.nop()] * 253 + [isa.ldi(4, 77), isa.halt()]
+    assert len(words) == 256
     await load(dut, words, period=4)
     await run_until_halt(dut)
-    assert reg(dut, 4) == 77 and int(dut.pc.value) == 127
+    assert reg(dut, 4) == 77 and int(dut.pc.value) == 255
 
 
 @cocotb.test()
 async def test_extra_words_are_ignored(dut):
-    """Two words past the 128th must not overwrite words 0 and 1."""
+    """Two words past the 256th must not overwrite words 0 and 1."""
     await start(dut)
-    words = [isa.ldi(1, 11), isa.ldi(2, 22)] + [isa.nop()] * 124 + [isa.jmp(127), isa.halt()]
+    words = [isa.ldi(1, 11), isa.ldi(2, 22)] + [isa.nop()] * 252 + [isa.jmp(255), isa.halt()]
     words[2] = isa.halt()
-    stream = words + [isa.ldi(1, 99), isa.ldi(2, 99)]            # words 128 and 129: must be dropped
+    stream = words + [isa.ldi(1, 99), isa.ldi(2, 99)]            # words 256 and 257: must be dropped
     await load(dut, stream, period=4, pad=False)
     await run_until_halt(dut)
     assert reg(dut, 1) == 11 and reg(dut, 2) == 22
@@ -284,11 +284,11 @@ async def test_reload_after_halt(dut):
 async def test_minimum_tail(dut):
     """boot_en falls 3 clk cycles after the last rising edge of boot_clk: the last word counts."""
     await start(dut)
-    words = [isa.jmp(1)] + [isa.nop()] * 125 + [isa.ldi(5, 0x6B), isa.halt()]
-    words[1] = isa.jmp(126)
+    words = [isa.jmp(1)] + [isa.nop()] * 253 + [isa.ldi(5, 0x6B), isa.halt()]
+    words[1] = isa.jmp(254)
     await load(dut, words, period=4, tail=boot.MIN_TAIL, pad=False)
     await run_until_halt(dut)
-    assert reg(dut, 5) == 0x6B and int(dut.pc.value) == 127
+    assert reg(dut, 5) == 0x6B and int(dut.pc.value) == 255
 
 
 @cocotb.test()

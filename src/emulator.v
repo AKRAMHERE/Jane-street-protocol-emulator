@@ -25,7 +25,7 @@ module emulator (
 
     // Debug outputs (left open in the Tiny Tapeout top module)
     output wire        loading,
-    output wire [6:0]  pc_o,
+    output wire [7:0]  pc_o,
     output wire        halted_o,
     output wire        flag_z_o,
     output wire        flag_c_o,
@@ -37,7 +37,7 @@ module emulator (
     localparam BOOT_EN_BIT   = 7;
 
     wire        imem_we;
-    wire [6:0]  imem_waddr;
+    wire [7:0]  imem_waddr;
     wire [15:0] imem_wdata;
 
     loader loader_i (

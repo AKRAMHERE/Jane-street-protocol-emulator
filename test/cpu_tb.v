@@ -8,9 +8,9 @@ module cpu_tb;
     reg         clk = 0;
     reg         rst_n = 0;
     reg         we = 0;
-    reg  [6:0]  waddr = 0;
+    reg  [7:0]  waddr = 0;
     reg  [15:0] wdata = 0;
-    wire [6:0]  pc;
+    wire [7:0]  pc;
     wire        halted, flag_z, flag_c;
     wire [63:0] regs;
 
@@ -52,7 +52,7 @@ module cpu_tb;
     // ---- helpers ----
     task load(input [15:0] w);
         begin
-            we = 1; waddr = n[6:0]; wdata = w;
+            we = 1; waddr = n[7:0]; wdata = w;
             @(posedge clk); #1;
             we = 0;
             n = n + 1;
@@ -134,13 +134,13 @@ module cpu_tb;
 
         // HALT: the CPU stops and PC stays at 24.
         @(posedge clk); #1;
-        if (!halted || pc !== 7'd24) begin
+        if (!halted || pc !== 8'd24) begin
             $display("FAIL HALT: halted=%b pc=%0d (want 1, 24)", halted, pc);
             errors = errors + 1;
         end
         repeat (5) @(posedge clk);
         #1;
-        if (!halted || pc !== 7'd24 || regs[15:8] !== 8'h00) begin
+        if (!halted || pc !== 8'd24 || regs[15:8] !== 8'h00) begin
             $display("FAIL after HALT: state changed (pc=%0d)", pc);
             errors = errors + 1;
         end

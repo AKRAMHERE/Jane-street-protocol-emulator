@@ -93,3 +93,17 @@ async def test_asm_org_places_code_at_the_right_address(dut):
     s = await run(dut, program(src))
     assert s.r[4] == 0x42
     assert s.pc == 11, "halted on the HALT at address 11"
+
+
+@cocotb.test()
+async def test_jumps_calls_and_branches_above_address_127(dut):
+    """The 256-word memory: call, jmp, djnz, bz, bc and bnz with targets 128 to 255, same result as the simulator."""
+    import sim
+    from test_sim import FAR
+    await start_clock(dut)
+    words = program(FAR)
+    cpu = sim.CPU(words)
+    assert cpu.run() == "halted"
+    s = await run(dut, words, max_cycles=cpu.cycle + 5)
+    assert s.r == cpu.regs == [7, 0, 0, 5, 0, 9, 1, 4], (s.r, cpu.regs)
+    assert s.pc == cpu.pc and s.cycles == cpu.cycle, (s.pc, cpu.pc, s.cycles, cpu.cycle)

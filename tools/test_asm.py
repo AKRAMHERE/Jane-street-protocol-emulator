@@ -39,7 +39,7 @@ class EveryInstruction(unittest.TestCase):
         ("skipb PIN_IN, 2, 1", isa.skipb(0, 2, 1)),
         ("skipb PIN_IN, 2, 0", isa.skipb(0, 2, 0)),
         ("wait 255", isa.wait(255)), ("wait 0", isa.wait(0)),
-        ("djnz r6, 0", isa.djnz(6, 0)), ("jmp 127", isa.jmp(127)),
+        ("djnz r6, 0", isa.djnz(6, 0)), ("jmp 127", isa.jmp(127)), ("jmp 255", isa.jmp(255)), ("call 200", isa.call(200)),
         ("bz 5", isa.bz(5)), ("bnz 5", isa.bnz(5)), ("bc 5", isa.bc(5)),
         ("call 9", isa.call(9)),
     ]
@@ -132,7 +132,7 @@ class Errors(unittest.TestCase):
         self.assertError("in r0, 32", "port must be", 1)
         self.assertError("skipb PIN_IN, 0, 2", "level must be", 1)
         self.assertError("wait 256", "n must be", 1)
-        self.assertError("jmp 128", "addr must be", 1)
+        self.assertError("jmp 256", "addr must be", 1)
 
     def test_duplicate_label(self):
         self.assertError("a: nop\na: nop", "'a' is already defined (first defined at line 1)", 2)
@@ -147,15 +147,15 @@ class Errors(unittest.TestCase):
         self.assertError(".equ X, later\n.equ later, 1", "unknown name 'later'", 1)
 
     def test_org_problems(self):
-        self.assertError(".org 200", ".org address must be", 1)
+        self.assertError(".org 300", ".org address must be", 1)
         self.assertError("nop\nnop\n.org 1", "backwards", 3)
 
     def test_unknown_directive(self):
         self.assertError(".data 1", "unknown directive", 1)
 
     def test_program_too_long(self):
-        self.assertError("nop\n" * 129, "longer than the 128-word", 129)
-        self.assertEqual(len(words("nop\n" * 128)), 128)
+        self.assertError("nop\n" * 257, "longer than the 256-word", 257)
+        self.assertEqual(len(words("nop\n" * 256)), 256)
 
     def test_reports_all_errors_not_just_first(self):
         errs = errors("foo\nbar\nldi r0, 999")
@@ -262,7 +262,7 @@ class Include(unittest.TestCase):
             path = os.path.join(root, rel)
             with open(path) as f:
                 words, _ = asm.assemble(f.read(), path)
-            self.assertLessEqual(len(words), 128, rel)
+            self.assertLessEqual(len(words), 256, rel)
 
 
 if __name__ == "__main__":

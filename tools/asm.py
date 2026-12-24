@@ -44,7 +44,7 @@ import sys
 
 import isa
 
-IMEM_WORDS = 128
+IMEM_WORDS = 256
 
 PORTS = {
     "PIN_IN": isa.PIN_IN,

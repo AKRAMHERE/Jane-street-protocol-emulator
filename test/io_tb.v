@@ -8,13 +8,13 @@ module io_tb;
     reg         clk = 0;
     reg         rst_n = 0;
     reg         we = 0;
-    reg  [6:0]  waddr = 0;
+    reg  [7:0]  waddr = 0;
     reg  [15:0] wdata = 0;
 
     reg  [7:0]  ui_in  = 8'hA6;    // 1010 0110
     reg  [7:0]  uio_in = 8'h0F;
 
-    wire [6:0]  pc;
+    wire [7:0]  pc;
     wire        halted, flag_z, flag_c;
     wire [63:0] regs;
 
@@ -73,7 +73,7 @@ module io_tb;
 
     task load(input [15:0] w);
         begin
-            we = 1; waddr = n[6:0]; wdata = w;
+            we = 1; waddr = n[7:0]; wdata = w;
             @(posedge clk); #1;
             we = 0;
             n = n + 1;
@@ -96,7 +96,7 @@ module io_tb;
         end
     endtask
 
-    task check_pc(input [6:0] want);
+    task check_pc(input [7:0] want);
         begin
             if (pc !== want) begin
                 $display("FAIL step %0d: pc=%0d (want %0d)", step - 1, pc, want);
@@ -139,16 +139,16 @@ module io_tb;
         check(1, 8'h0F,   8'h27,  8'h0F,   8'hF0);   //  8
         check(4, 8'hF0,   8'h27,  8'h0F,   8'hF0);   //  9
         check(5, 8'h00,   8'h27,  8'h0F,   8'hF0);   // 10: SKIPB taken
-        check_pc(7'd12);                              //     lands on word 12
+        check_pc(8'd12);                              //     lands on word 12
         check(5, 8'h00,   8'h27,  8'h0F,   8'hF0);   // 12: SKIPB not taken
-        check_pc(7'd13);
+        check_pc(8'd13);
         check(6, 8'h55,   8'h27,  8'h0F,   8'hF0);   // 13
         check(7, 8'hFF,   8'h27,  8'h0F,   8'hF0);   // 14
         check(7, 8'h00,   8'h27,  8'h0F,   8'hF0);   // 15
 
         // HALT: the CPU stops and PC stays at 16.
         @(posedge clk); #1;
-        if (!halted || pc !== 7'd16) begin
+        if (!halted || pc !== 8'd16) begin
             $display("FAIL HALT: halted=%b pc=%0d", halted, pc);
             errors = errors + 1;
         end

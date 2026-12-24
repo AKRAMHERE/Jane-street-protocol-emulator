@@ -26,7 +26,7 @@ def disassemble(word):
     port = word & 0x1F
     bit = (word >> 8) & 7
     imm = word & 0xFF
-    target = word & 0x7F
+    target = word & 0xFF
 
     if op == isa.OP_SYS:
         misc = word & 0xF

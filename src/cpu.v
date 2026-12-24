@@ -30,7 +30,7 @@ module cpu (
 
     // Instruction memory write port (the program loader drives this later)
     input  wire        imem_we,
-    input  wire [6:0]  imem_waddr,
+    input  wire [7:0]  imem_waddr,
     input  wire [15:0] imem_wdata,
 
     // Port bus
@@ -40,7 +40,7 @@ module cpu (
     input  wire [7:0]  io_rdata,
 
     // Debug and test outputs
-    output wire [6:0]  pc_o,
+    output wire [7:0]  pc_o,
     output wire        halted_o,
     output wire        flag_z_o,
     output wire        flag_c_o,
@@ -50,14 +50,14 @@ module cpu (
     // ---------------------------------------------------------------
     // State
     // ---------------------------------------------------------------
-    reg [6:0]  pc;
+    reg [7:0]  pc;
     reg [7:0]  regs [0:7];
     reg        flag_z;
     reg        flag_c;
     reg        halted;
-    reg [15:0] imem [0:127];
+    reg [15:0] imem [0:255];
     reg [7:0]  wait_left;         // cycles still to wait inside a WAIT
-    reg [6:0]  stack [0:3];       // return addresses
+    reg [7:0]  stack [0:3];       // return addresses
     reg [1:0]  sp;                // next free stack entry (wraps)
 
     // ---------------------------------------------------------------
@@ -116,7 +116,7 @@ module cpu (
     // ---------------------------------------------------------------
     // Jumps and branches
     // ---------------------------------------------------------------
-    wire [6:0] target = instr[6:0];
+    wire [7:0] target = instr[7:0];
 
     reg br_taken;
     always @* begin
@@ -191,7 +191,7 @@ module cpu (
 
     always @(posedge clk) begin
         if (!rst_n) begin
-            pc     <= 7'd0;
+            pc     <= 8'd0;
             flag_z <= 1'b0;
             flag_c <= 1'b0;
             halted <= 1'b0;
@@ -202,9 +202,9 @@ module cpu (
         end else if (!halted && wait_left != 8'd0) begin
             // Inside a WAIT: count down and advance on the last cycle.
             wait_left <= wait_left - 8'd1;
-            if (wait_left == 8'd1) pc <= pc + 7'd1;
+            if (wait_left == 8'd1) pc <= pc + 8'd1;
         end else if (!halted) begin
-            pc <= pc + 7'd1;            // default: next instruction
+            pc <= pc + 8'd1;            // default: next instruction
 
             case (op)
                 OP_SYS: begin
@@ -242,7 +242,7 @@ module cpu (
                 OP_OUT, OP_BIT: ;
 
                 OP_SKIPB: begin
-                    if (skip_taken) pc <= pc + 7'd2;
+                    if (skip_taken) pc <= pc + 8'd2;
                 end
 
                 OP_WAIT: begin
@@ -264,7 +264,7 @@ module cpu (
                 end
 
                 OP_CALL: begin
-                    stack[sp] <= pc + 7'd1;
+                    stack[sp] <= pc + 8'd1;
                     sp        <= sp + 2'd1;
                     pc        <= target;
                 end

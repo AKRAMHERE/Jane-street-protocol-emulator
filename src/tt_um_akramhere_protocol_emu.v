@@ -2,7 +2,7 @@
  * Protocol emulator: Tiny Tapeout top module (step 8.1).
  * SPDX-License-Identifier: Apache-2.0
  *
- * A small CPU with exact cycle counts, a 128-word program memory that is loaded over
+ * A small CPU with exact cycle counts, a 256-word program memory that is loaded over
  * three pins, and pin ports that firmware uses to speak UART, SPI and other protocols.
  * All the real work is in emulator.v; this file only gives it the Tiny Tapeout port
  * list and leaves the debug outputs open.
@@ -29,7 +29,7 @@ module tt_um_akramhere_protocol_emu (
 
     // Debug outputs of the core. Nothing is connected to them on the chip.
     wire        loading_unused;
-    wire [6:0]  pc_unused;
+    wire [7:0]  pc_unused;
     wire        halted_unused, flag_z_unused, flag_c_unused;
     wire [63:0] regs_unused;
 

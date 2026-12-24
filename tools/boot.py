@@ -6,7 +6,7 @@ Turns an assembled program into the three signals the chip's loader expects:
     BOOT_CLK   ui[5]   a bit is taken on every rising edge
     BOOT_DATA  ui[6]   the bit, most significant bit of each 16-bit word first
 
-The program is padded to all 128 words with jump-to-self (the same filler the tests
+The program is padded to all 256 words with jump-to-self (the same filler the tests
 use), because instruction memory is undefined after power-up and a program that runs
 off its end must hang instead of running garbage.
 
@@ -23,14 +23,14 @@ import sys
 import asm
 import isa
 
-IMEM_WORDS = 128
+IMEM_WORDS = 256
 BOOT_CLK_BIT, BOOT_DATA_BIT, BOOT_EN_BIT = 5, 6, 7
 MIN_PERIOD = 4          # boot_clk period in clk cycles; both phases must be >= 2 cycles
 MIN_TAIL = 3            # boot_en stays high this many clk cycles after the last clock edge
 
 
 def image(words):
-    """The full 128-word memory image: the program, then jump-to-self filler."""
+    """The full 256-word memory image: the program, then jump-to-self filler."""
     if len(words) > IMEM_WORDS:
         raise ValueError(f"program has {len(words)} words, memory holds {IMEM_WORDS}")
     for i, w in enumerate(words):

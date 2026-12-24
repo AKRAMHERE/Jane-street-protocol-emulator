@@ -28,7 +28,7 @@ import sys
 
 import disasm
 
-IMEM_WORDS = 128
+IMEM_WORDS = 256
 JMP_SELF_OPCODE = 0xA
 
 
@@ -99,12 +99,12 @@ class CPU:
         rs = (w >> 6) & 7
         func = (w >> 3) & 7
         imm = w & 0xFF
-        target = w & 0x7F
+        target = w & 0xFF
         port = w & 0x1F
         bit = (w >> 8) & 7
         a = self.regs[rd]
         b = self.regs[rs]
-        next_pc = (self.pc + 1) & 0x7F
+        next_pc = (self.pc + 1) & 0xFF
         cost = 1
 
         if op == 0x0:
@@ -159,7 +159,7 @@ class CPU:
             self._write(port, value | mask if (w >> 11) & 1 else value & ~mask)
         elif op == 0x7:                                     # SKIPB
             if (self._read(port) >> bit) & 1 == (w >> 11) & 1:
-                next_pc = (self.pc + 2) & 0x7F
+                next_pc = (self.pc + 2) & 0xFF
         elif op == 0x8:                                     # WAIT
             if imm > 1:
                 cost = imm
@@ -175,7 +175,7 @@ class CPU:
             if (cond == 0 and self.z) or (cond == 1 and not self.z) or (cond == 2 and self.c):
                 next_pc = target
         elif op == 0xC:                                     # CALL
-            self.stack[self.sp] = (self.pc + 1) & 0x7F
+            self.stack[self.sp] = (self.pc + 1) & 0xFF
             self.sp = (self.sp + 1) & 3
             self.depth += 1
             next_pc = target
@@ -191,7 +191,7 @@ class CPU:
         """Run until HALT, a jump-to-self, or max_cycles. Returns the reason."""
         while self.cycle < max_cycles:
             w = self.imem[self.pc]
-            if (w >> 12) == JMP_SELF_OPCODE and (w & 0x7F) == self.pc:
+            if (w >> 12) == JMP_SELF_OPCODE and (w & 0xFF) == self.pc:
                 return "spin"
             self.step()
             if self.halted:

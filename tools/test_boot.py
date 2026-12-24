@@ -16,18 +16,18 @@ EXAMPLES = os.path.join(HERE, "..", "examples")
 class TestImage(unittest.TestCase):
     def test_pads_with_jump_to_self(self):
         img = boot.image([isa.halt()])
-        self.assertEqual(len(img), 128)
+        self.assertEqual(len(img), 256)
         self.assertEqual(img[0], isa.halt())
-        for a in range(1, 128):
+        for a in range(1, 256):
             self.assertEqual(img[a], isa.jmp(a), f"word {a}")
 
     def test_full_program_is_unchanged(self):
-        words = [isa.ldi(1, i & 0xFF) for i in range(128)]
+        words = [isa.ldi(1, i & 0xFF) for i in range(256)]
         self.assertEqual(boot.image(words), words)
 
     def test_too_long_is_an_error(self):
         with self.assertRaises(ValueError):
-            boot.image([0] * 129)
+            boot.image([0] * 257)
 
     def test_word_out_of_range_is_an_error(self):
         for bad in (-1, 0x10000):
@@ -35,7 +35,7 @@ class TestImage(unittest.TestCase):
                 boot.image([bad])
 
     def test_empty_program_is_all_filler(self):
-        self.assertEqual(boot.image([]), [isa.jmp(a) for a in range(128)])
+        self.assertEqual(boot.image([]), [isa.jmp(a) for a in range(256)])
 
 
 class TestBits(unittest.TestCase):
@@ -45,20 +45,20 @@ class TestBits(unittest.TestCase):
         self.assertEqual(boot.bits([0xA5C3]), [1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1])
 
     def test_sixteen_bits_per_word(self):
-        self.assertEqual(len(boot.bits(boot.image([isa.halt()]))), 128 * 16)
+        self.assertEqual(len(boot.bits(boot.image([isa.halt()]))), 256 * 16)
 
 
 class TestWaveform(unittest.TestCase):
     def test_round_trip_for_random_programs(self):
         rng = random.Random(5)
         for period in (4, 5, 8, 13):
-            words = [rng.randrange(0x10000) for _ in range(rng.randrange(1, 129))]
+            words = [rng.randrange(0x10000) for _ in range(rng.randrange(1, 257))]
             wave = boot.waveform(words, period=period)
             self.assertEqual(boot.decode(wave), boot.image(words), f"period {period}")
 
     def test_length(self):
         wave = boot.waveform([isa.halt()], period=8, lead=4, tail=6)
-        self.assertEqual(len(wave), 4 + 128 * 16 * 8 + 6 + 1)
+        self.assertEqual(len(wave), 4 + 256 * 16 * 8 + 6 + 1)
 
     def test_enable_framing(self):
         wave = boot.waveform([isa.halt()], period=4, lead=3, tail=5)
@@ -117,9 +117,9 @@ class TestWaveform(unittest.TestCase):
         wave = [(c, 1, 0) for c in (0, 1, 0, 1, 0, 1) * 20]
         self.assertEqual(boot.decode(wave), [])
 
-    def test_decoder_stops_at_128_words(self):
-        wave = boot.waveform([0x1234] * 128 + [0xDEAD, 0xBEEF], period=4, pad=False)
-        self.assertEqual(boot.decode(wave), [0x1234] * 128)
+    def test_decoder_stops_at_256_words(self):
+        wave = boot.waveform([0x1234] * 256 + [0xDEAD, 0xBEEF], period=4, pad=False)
+        self.assertEqual(boot.decode(wave), [0x1234] * 256)
 
 
 class TestPins(unittest.TestCase):

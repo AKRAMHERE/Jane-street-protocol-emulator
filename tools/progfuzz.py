@@ -1,6 +1,6 @@
 """Random program generator for fuzzing the CPU against the simulator.
 
-random_image(rng) returns a 128-word instruction memory image:
+random_image(rng) returns a 256-word instruction memory image:
 
     0 .. 5      prologue: writes random non-zero values to POUT, UIO_OUT and UIO_DIR, so a
                 bug that leaks an output register onto another port shows up
@@ -71,7 +71,7 @@ def _straight(rng):
 
 def random_image(rng):
     n = rng.randint(12, 56)                    # main program length
-    sub_at = rng.randint(n + 2, 100)
+    sub_at = rng.randint(n + 2, 230)
     sub_len = rng.randint(1, 8)
 
     def target(pc):
@@ -79,7 +79,7 @@ def random_image(rng):
             return rng.randint(pc + 1, n)      # forward, up to the HALT
         return rng.randint(0, n)               # anywhere: may loop
 
-    image = [isa.jmp(a) for a in range(128)]
+    image = [isa.jmp(a) for a in range(256)]
     for i, port in enumerate((isa.POUT, isa.UIO_OUT, isa.UIO_DIR)):
         reg = rng.randrange(8)
         image[2 * i] = isa.ldi(reg, rng.randrange(1, 256))
