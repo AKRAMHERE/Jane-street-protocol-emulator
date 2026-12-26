@@ -13,7 +13,7 @@ What makes it suitable for protocols is that time is exact:
 * There are no interrupts, no caches and one thread, so every path through a program has a cycle count you can work out by adding up instructions.
 * Changing an output pin is one instruction (`SETB` / `CLRB`), and reading one is one instruction (`SKIPB`).
 
-The CPU has 16-bit instructions, 8 registers of 8 bits (R0 to R7), an 8-bit program counter, a 256-word program memory made of flip-flops, flags Z and C, and a 4-entry return stack. There are 25 instructions: moves, add, subtract, and, or, xor, compare, shifts, bit set and clear, bit skip, wait, loop, jump, branch, call and return.
+The CPU has 16-bit instructions, 8 registers of 8 bits (R0 to R7), an 8-bit program counter, a 256-word program memory made of flip-flops (read through 16 copies of the program counter, one per instruction bit, so each flop drives a small load and the design meets 60 MHz timing), flags Z and C, and a 4-entry return stack. There are 25 instructions: moves, add, subtract, and, or, xor, compare, shifts, bit set and clear, bit skip, wait, loop, jump, branch, call and return.
 
 Pin access goes through five ports: `PIN_IN` (ui[7:0]), `UIO_IN` (uio[7:0]), `POUT` (uo[7:0]), `UIO_OUT` and `UIO_DIR` (uio direction, 1 = output).
 

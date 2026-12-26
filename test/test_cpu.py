@@ -88,6 +88,8 @@ async def run(dut, program, ui_in=0, uio_in=0, max_cycles=3000, at=None, inputs=
         if inputs is not None:
             dut.ui_in.value, dut.uio_in.value = inputs(cycles)
         assert cycles <= max_cycles, f"program did not halt within {max_cycles} cycles (pc={int(dut.pc.value)})"
+    if hasattr(dut, "pc_copy_err"):
+        assert int(dut.pc_copy_err.value) == 0, "a fetch PC copy differed from the PC during this program"
     return State(dut, cycles)
 
 

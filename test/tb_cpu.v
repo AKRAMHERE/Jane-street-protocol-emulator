@@ -39,6 +39,18 @@ module tb_cpu ();
         .flag_z_o(flag_z), .flag_c_o(flag_c), .regs_o(regs)
     );
 
+    // Self-check: every fetch PC copy must equal the architectural PC at all
+    // times. Sticky until the next reset, read by run() in test_cpu.py.
+    reg     pc_copy_err = 0;
+    integer q;
+    always @(negedge clk) begin
+        if (!rst_n)
+            pc_copy_err <= 0;
+        else
+            for (q = 0; q < cpu_i.PC_COPIES; q = q + 1)
+                if (cpu_i.pcf[8*q +: 8] !== cpu_i.pc) pc_copy_err <= 1;
+    end
+
     io_ports ports_i (
         .clk(clk), .rst_n(rst_n),
         .addr(io_addr), .we(io_we), .wdata(io_wdata), .rdata(io_rdata),

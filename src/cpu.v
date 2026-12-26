@@ -24,7 +24,12 @@
 
 `default_nettype none
 
-module cpu (
+module cpu #(
+    // Number of PC copies used only for the instruction fetch. Must be 1, 2,
+    // 4, 8 or 16. Each copy drives 16/PC_COPIES instruction bits, so each PC
+    // flop sees a smaller load and the tool needs a shallower buffer tree.
+    parameter PC_COPIES = 16
+) (
     input  wire        clk,
     input  wire        rst_n,
 
@@ -60,10 +65,23 @@ module cpu (
     reg [7:0]  stack [0:3];       // return addresses
     reg [1:0]  sp;                // next free stack entry (wraps)
 
+    // PC copies for fetch. pc stays the architectural PC (stack, debug, SKIPB);
+    // pcf[8*k +: 8] is copy k and only drives the read mux of its instruction
+    // bits. Each copy computes its own next value from its own state, so
+    // synthesis cannot merge the copies back into one.
+    reg [8*PC_COPIES-1:0] pcf;
+
     // ---------------------------------------------------------------
     // Fetch and decode
     // ---------------------------------------------------------------
-    wire [15:0] instr = imem[pc];
+    localparam SLICE = 16 / PC_COPIES;
+    wire [15:0] instr;
+    genvar g;
+    generate
+        for (g = 0; g < PC_COPIES; g = g + 1) begin : g_fetch
+            assign instr[SLICE*g +: SLICE] = imem[pcf[8*g +: 8]][SLICE*g +: SLICE];
+        end
+    endgenerate
 
     wire [3:0]  op   = instr[15:12];
     wire [2:0]  rd   = instr[11:9];
@@ -130,6 +148,33 @@ module cpu (
 
     wire [7:0] djnz_new = a - 8'd1;
 
+    // What happens to the PC this cycle. Chosen once, applied to every copy.
+    localparam [2:0] PC_HOLD = 3'd0;
+    localparam [2:0] PC_INC1 = 3'd1;
+    localparam [2:0] PC_INC2 = 3'd2;
+    localparam [2:0] PC_TGT  = 3'd3;
+    localparam [2:0] PC_RET  = 3'd4;
+    localparam [2:0] PC_ZERO = 3'd5;
+
+    wire [7:0] ret_addr = stack[sp - 2'd1];
+
+    function [7:0] pc_next;
+        input [2:0] sel;
+        input [7:0] cur;
+        input [7:0] tgt;
+        input [7:0] ret;
+        begin
+            case (sel)
+                PC_INC1: pc_next = cur + 8'd1;
+                PC_INC2: pc_next = cur + 8'd2;
+                PC_TGT:  pc_next = tgt;
+                PC_RET:  pc_next = ret;
+                PC_ZERO: pc_next = 8'd0;
+                default: pc_next = cur;          // PC_HOLD
+            endcase
+        end
+    endfunction
+
     // ---------------------------------------------------------------
     // ALU (opcode 0x2)
     // ---------------------------------------------------------------
@@ -183,6 +228,8 @@ module cpu (
     // Sequential logic
     // ---------------------------------------------------------------
     integer i;
+    integer k;
+    reg [2:0] pc_sel;     // temporary inside the clocked block, not a register
 
     always @(posedge clk) begin
         if (imem_we)
@@ -190,8 +237,9 @@ module cpu (
     end
 
     always @(posedge clk) begin
+        pc_sel = PC_HOLD;
         if (!rst_n) begin
-            pc     <= 8'd0;
+            pc_sel = PC_ZERO;
             flag_z <= 1'b0;
             flag_c <= 1'b0;
             halted <= 1'b0;
@@ -202,18 +250,18 @@ module cpu (
         end else if (!halted && wait_left != 8'd0) begin
             // Inside a WAIT: count down and advance on the last cycle.
             wait_left <= wait_left - 8'd1;
-            if (wait_left == 8'd1) pc <= pc + 8'd1;
+            if (wait_left == 8'd1) pc_sel = PC_INC1;
         end else if (!halted) begin
-            pc <= pc + 8'd1;            // default: next instruction
+            pc_sel = PC_INC1;           // default: next instruction
 
             case (op)
                 OP_SYS: begin
                     if (misc == 4'd1) begin   // RET
-                        pc <= stack[sp - 2'd1];
+                        pc_sel = PC_RET;
                         sp <= sp - 2'd1;
                     end else if (misc == 4'd2) begin   // HALT
                         halted <= 1'b1;
-                        pc     <= pc;
+                        pc_sel = PC_HOLD;
                     end
                     // anything else is NOP
                 end
@@ -242,36 +290,40 @@ module cpu (
                 OP_OUT, OP_BIT: ;
 
                 OP_SKIPB: begin
-                    if (skip_taken) pc <= pc + 8'd2;
+                    if (skip_taken) pc_sel = PC_INC2;
                 end
 
                 OP_WAIT: begin
                     if (imm8 > 8'd1) begin    // n <= 1 behaves like NOP
                         wait_left <= imm8 - 8'd1;
-                        pc        <= pc;      // stay on the WAIT
+                        pc_sel = PC_HOLD;     // stay on the WAIT
                     end
                 end
 
                 OP_DJNZ: begin
                     regs[rd] <= djnz_new;
-                    if (djnz_new != 8'd0) pc <= target;
+                    if (djnz_new != 8'd0) pc_sel = PC_TGT;
                 end
 
-                OP_JMP: pc <= target;
+                OP_JMP: pc_sel = PC_TGT;
 
                 OP_BR: begin
-                    if (br_taken) pc <= target;
+                    if (br_taken) pc_sel = PC_TGT;
                 end
 
                 OP_CALL: begin
                     stack[sp] <= pc + 8'd1;
                     sp        <= sp + 2'd1;
-                    pc        <= target;
+                    pc_sel    = PC_TGT;
                 end
 
                 default: ;                    // 0xD to 0xF: reserved, NOP
             endcase
         end
+
+        pc <= pc_next(pc_sel, pc, target, ret_addr);
+        for (k = 0; k < PC_COPIES; k = k + 1)
+            pcf[8*k +: 8] <= pc_next(pc_sel, pcf[8*k +: 8], target, ret_addr);
     end
 
     // ---------------------------------------------------------------
