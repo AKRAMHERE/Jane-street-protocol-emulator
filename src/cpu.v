@@ -60,7 +60,9 @@ module cpu #(
     reg        flag_z;
     reg        flag_c;
     reg        halted;
-    reg [15:0] imem [0:255];
+    // Program memory as one flat vector (word a = imem[16*a +: 16]). A flat vector, not an array,
+    // so synthesis builds the read mux itself and adds no extra address-register flops.
+    reg [4095:0] imem;
     reg [7:0]  wait_left;         // cycles still to wait inside a WAIT
     reg [7:0]  stack [0:3];       // return addresses
     reg [1:0]  sp;                // next free stack entry (wraps)
@@ -79,7 +81,7 @@ module cpu #(
     genvar g;
     generate
         for (g = 0; g < PC_COPIES; g = g + 1) begin : g_fetch
-            assign instr[SLICE*g +: SLICE] = imem[pcf[8*g +: 8]][SLICE*g +: SLICE];
+            assign instr[SLICE*g +: SLICE] = imem[{pcf[8*g +: 8], 4'b0000} + SLICE*g +: SLICE];
         end
     endgenerate
 
@@ -233,7 +235,7 @@ module cpu #(
 
     always @(posedge clk) begin
         if (imem_we)
-            imem[imem_waddr] <= imem_wdata;
+            imem[{imem_waddr, 4'b0000} +: 16] <= imem_wdata;
     end
 
     always @(posedge clk) begin

@@ -148,8 +148,8 @@ async def test_every_word_of_memory_is_written(dut):
     rng = random.Random(77)
     words = [rng.randrange(0x10000) for _ in range(256)]
     await load(dut, words, period=4)
-    mem = dut.emu_i.cpu_i.imem
-    bad = [a for a in range(256) if int(mem[a].value) != words[a]]
+    mem = int(dut.emu_i.cpu_i.imem.value)
+    bad = [a for a in range(256) if (mem >> (16 * a)) & 0xFFFF != words[a]]
     assert bad == [], f"words differ at addresses {bad[:10]}"
 
 
