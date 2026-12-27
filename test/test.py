@@ -33,6 +33,13 @@ def assemble_file(name):
 async def start(dut):
     """Clock, reset, quiet pins."""
     dut._log.info("Start")
+    if os.environ.get("GATES") == "yes":
+        # Gate-level run: start every flip-flop at a random 0 or 1, as real silicon does.
+        import glinit
+        netlist = os.environ.get("GL_NETLIST", os.path.join(HERE, "gate_level_netlist.v"))
+        n = glinit.randomise(dut, netlist, seed=int(os.environ.get("GL_SEED", "1")))
+        if n:
+            dut._log.info("gate level: random power-up value on %d flops", n)
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
     dut.ena.value = 1
     dut.ui_in.value = 0
