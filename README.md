@@ -7,7 +7,9 @@ A small reprogrammable ASIC for Jane Street's protocol emulator competition, bui
 The chip is a 16-bit CPU whose only job is to move pins at exactly the right clock cycle. The program is loaded over three input pins after power-up, so one chip can speak UART, SPI, I2C or USB low speed depending on the firmware it is given. The protocols live in the program, not in the silicon.
 
 - Full description, pinout, loader and cycle budgets: [docs/info.md](docs/info.md)
+- Instruction set reference: [docs/isa.md](docs/isa.md)
 - USB low speed in firmware: [docs/usb.md](docs/usb.md)
+- Manchester and WS2812 in firmware: [docs/manchester_ws2812.md](docs/manchester_ws2812.md)
 
 ## Why exact cycles
 
@@ -31,9 +33,11 @@ At 60 MHz that gives 521 cycles per UART bit at 115200 baud, 150 per I2C bit at 
 | SPI master, mode 0 | `firmware/spi.asm` |
 | I2C master with clock stretching | `firmware/i2c.asm` |
 | USB low-speed transmitter and receiver | `firmware/usb_tx.asm`, `firmware/usb_rx.asm` |
+| Manchester transmitter (IEEE 802.3 convention) | `firmware/manchester_tx.asm` |
+| WS2812 LED transmitter | `firmware/ws2812.asm` |
 | CRC-5, CRC-16 (LSB first) and CRC-8 (MSB first), constant time | `firmware/crc8r.asm`, `firmware/crc16r.asm`, `firmware/crc8m.asm` |
 
-Complete programs in `examples/`: `blink`, `uart_hello`, `uart_echo`, `spi_read_id`, `i2c_eeprom`, `crc_demo`, `usb_get_descriptor`.
+Complete programs in `examples/`: `blink`, `uart_hello`, `uart_echo`, `spi_read_id`, `i2c_eeprom`, `crc_demo`, `usb_get_descriptor`, `manchester_hello`, `manchester_fast_probe`, `ws2812_strip`.
 
 ## Try it
 

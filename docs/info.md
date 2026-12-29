@@ -13,7 +13,7 @@ What makes it suitable for protocols is that time is exact:
 * There are no interrupts, no caches and one thread, so every path through a program has a cycle count you can work out by adding up instructions.
 * Changing an output pin is one instruction (`SETB` / `CLRB`), and reading one is one instruction (`SKIPB`).
 
-The CPU has 16-bit instructions, 8 registers of 8 bits (R0 to R7), an 8-bit program counter, a 256-word program memory made of flip-flops (read through 16 copies of the program counter, one per instruction bit, so each flop drives a small load), flags Z and C, and a 4-entry return stack. There are 25 instructions: moves, add, subtract, and, or, xor, compare, shifts, bit set and clear, bit skip, wait, loop, jump, branch, call and return.
+The CPU has 16-bit instructions, 8 registers of 8 bits (R0 to R7), an 8-bit program counter, a 256-word program memory made of flip-flops (read through 16 copies of the program counter, one per instruction bit, so each flop drives a small load), flags Z and C, and a 4-entry return stack. There are 25 instructions: moves, add, subtract, and, or, xor, compare, shifts, bit set and clear, bit skip, wait, loop, jump, branch, call and return. The full reference is in `docs/isa.md`.
 
 Pin access goes through five ports: `PIN_IN` (ui[7:0]), `UIO_IN` (uio[7:0]), `POUT` (uo[7:0]), `UIO_OUT` and `UIO_DIR` (uio direction, 1 = output).
 
@@ -40,7 +40,7 @@ The clock divided by the bit rate is the number of instructions available per pr
 | SPI | 1 MHz | 60 |
 | USB low speed | 1.5 Mbit/s | 40 |
 
-The firmware in `firmware/` gives UART TX and RX, SPI master (mode 0), I2C master (open drain, with clock stretching), a USB low-speed transmitter and receiver (see `docs/usb.md`), and three CRC routines that run in constant time: a CRC of up to 8 bits sent LSB first (USB CRC-5), a 16-bit CRC sent LSB first (USB data packets), and an 8-bit CRC sent MSB first (I2C/SMBus).
+The firmware in `firmware/` gives UART TX and RX, SPI master (mode 0), I2C master (open drain, with clock stretching), a USB low-speed transmitter and receiver (see `docs/usb.md`), a Manchester transmitter and a WS2812 LED transmitter (see `docs/manchester_ws2812.md`), and three CRC routines that run in constant time: a CRC of up to 8 bits sent LSB first (USB CRC-5), a 16-bit CRC sent LSB first (USB data packets), and an 8-bit CRC sent MSB first (I2C/SMBus).
 
 ### Timing and verification
 
