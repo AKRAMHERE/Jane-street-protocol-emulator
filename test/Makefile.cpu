@@ -8,14 +8,8 @@ SRC_DIR = $(PWD)/../src
 
 VERILOG_SOURCES += $(SRC_DIR)/cpu.v $(SRC_DIR)/io_ports.v $(PWD)/tb_cpu.v
 COMPILE_ARGS += -g2012
-
-# separate build folder so it does not clash with the template flow
 SIM_BUILD = sim_build/cpu
-
 COCOTB_TOPLEVEL = tb_cpu
-COCOTB_TEST_MODULES = test_cpu,test_asm_e2e,test_diff,test_uart_rtl,test_uart_rx_rtl,test_spi_rtl,test_i2c_rtl,test_crc_rtl,test_usb_rtl,test_manchester_rtl,test_ws2812_rtl
-
-# let the tests import tools/isa.py
+COCOTB_TEST_MODULES = test_cpu,test_asm_e2e,test_diff,test_uart_rtl,test_uart_rx_rtl,test_spi_rtl,test_i2c_rtl,test_crc_rtl,test_usb_rtl,test_manchester_rtl,test_ws2812_rtl,test_ps2_rtl
 export PYTHONPATH := $(PWD)/../tools:$(PYTHONPATH)
-
 include $(shell cocotb-config --makefiles)/Makefile.sim
