@@ -23,7 +23,6 @@ def frame(byte, parity_flip=False, bad_start=False, bad_stop=False):
     return levels
 
 async def execute(dut, levels):
-    await start_clock(dut)
     with open(FIRMWARE) as f:
         words = asm.assemble(f.read(), FIRMWARE)[0]
     def pins(cycle):
@@ -32,6 +31,7 @@ async def execute(dut, levels):
 
 @cocotb.test()
 async def test_ps2_scan_code_patterns(dut):
+    await start_clock(dut)
     for value in (0x00, 0xFF, 0x1C, 0xF0, 0xE0, 0xA5, 0x5A, 0x81):
         s = await execute(dut, frame(value))
         assert s.r[0] == value, f"received 0x{s.r[0]:02X}, expected 0x{value:02X}"
@@ -39,15 +39,18 @@ async def test_ps2_scan_code_patterns(dut):
 
 @cocotb.test()
 async def test_ps2_bad_parity_rejected(dut):
+    await start_clock(dut)
     s = await execute(dut, frame(0x5A, parity_flip=True))
     assert s.uio_out & 1 == 1, "bad parity was accepted"
 
 @cocotb.test()
 async def test_ps2_bad_start_rejected(dut):
+    await start_clock(dut)
     s = await execute(dut, frame(0x31, bad_start=True))
     assert s.uio_out & 1 == 1, "bad start bit was accepted"
 
 @cocotb.test()
 async def test_ps2_bad_stop_rejected(dut):
+    await start_clock(dut)
     s = await execute(dut, frame(0x31, bad_stop=True))
     assert s.uio_out & 1 == 1, "bad stop bit was accepted"
