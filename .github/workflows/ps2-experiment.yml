@@ -1,0 +1,25 @@
+name: PS2 experimental CPU verification
+on:
+  push:
+    branches:
+      - experiment/ps2-unseen-protocol
+  workflow_dispatch:
+jobs:
+  ps2-cpu:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Install Icarus
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install test dependencies
+        run: pip install -r test/requirements.txt
+      - name: Run CPU and protocol RTL tests
+        working-directory: test
+        run: |
+          make -B -f Makefile.cpu
+          python -m cocotb_tools.check_results sim_build/cpu/results.xml
