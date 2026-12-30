@@ -7,7 +7,7 @@ from test_cpu import run, start_clock
 ROOT = os.path.dirname(os.path.dirname(__file__))
 FIRMWARE = os.path.join(ROOT, "firmware", "ps2_rx.asm")
 CLK, DATA = 0, 1
-HALF = 80
+HALF = 1800  # 16.67 kHz PS/2 clock
 
 def frame(byte, parity_flip=False, bad_start=False, bad_stop=False):
     bits = [0 if not bad_start else 1]
@@ -27,7 +27,7 @@ async def execute(dut, levels):
         words = asm.assemble(f.read(), FIRMWARE)[0]
     def pins(cycle):
         return ((levels[cycle] if cycle < len(levels) else 3), 0)
-    return await run(dut, words, max_cycles=100000, inputs=pins)
+    return await run(dut, words, max_cycles=50000, inputs=pins)
 
 @cocotb.test()
 async def test_ps2_scan_code_patterns(dut):
