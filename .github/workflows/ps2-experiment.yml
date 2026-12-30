@@ -22,4 +22,4 @@ jobs:
         working-directory: test
         run: |
           make -B -f Makefile.cpu
-          python -m cocotb_tools.check_results sim_build/cpu/results.xml
+          python -m cocotb_tools.check_results results.xml
