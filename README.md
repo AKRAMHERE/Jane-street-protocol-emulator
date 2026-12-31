@@ -4,12 +4,13 @@
 
 A small reprogrammable ASIC for Jane Street's protocol emulator competition, built with Tiny Tapeout on the IHP SG13CMOS5L process (8x4 tiles, 60 MHz).
 
-The chip is a 16-bit CPU whose only job is to move pins at exactly the right clock cycle. The program is loaded over three input pins after power-up, so one chip can speak UART, SPI, I2C or USB low speed depending on the firmware it is given. The protocols live in the program, not in the silicon.
+The chip is a 16-bit CPU whose only job is to move pins at exactly the right clock cycle. The program is loaded over three input pins after power-up, so one chip can speak UART, SPI, I2C, USB low speed, CAN and others depending on the firmware it is given. The protocols live in the program, not in the silicon.
 
 - Full description, pinout, loader and cycle budgets: [docs/info.md](docs/info.md)
 - Instruction set reference: [docs/isa.md](docs/isa.md)
 - USB low speed in firmware: [docs/usb.md](docs/usb.md)
 - Manchester and WS2812 in firmware: [docs/manchester_ws2812.md](docs/manchester_ws2812.md)
+- CAN in firmware: [docs/can.md](docs/can.md)
 
 ## Why exact cycles
 
@@ -17,7 +18,7 @@ The chip is a 16-bit CPU whose only job is to move pins at exactly the right clo
 - There are no interrupts, no caches and one thread, so the cycle count of any path is the sum of its instructions.
 - A pin write is one instruction and a pin read is one instruction.
 
-At 60 MHz that gives 521 cycles per UART bit at 115200 baud, 150 per I2C bit at 400 kHz, 60 per SPI bit at 1 MHz and 40 per USB low-speed bit.
+At 60 MHz that gives 521 cycles per UART bit at 115200 baud, 150 per I2C bit at 400 kHz, 120 per CAN bit at 500 kbit/s, 60 per SPI bit at 1 MHz and 40 per USB low-speed bit.
 
 ## What is in the CPU
 
@@ -35,9 +36,10 @@ At 60 MHz that gives 521 cycles per UART bit at 115200 baud, 150 per I2C bit at 
 | USB low-speed transmitter and receiver | `firmware/usb_tx.asm`, `firmware/usb_rx.asm` |
 | Manchester transmitter (IEEE 802.3 convention) | `firmware/manchester_tx.asm` |
 | WS2812 LED transmitter | `firmware/ws2812.asm` |
+| CAN 2.0 transmitter: bit stuffing and CRC-15 while sending | `firmware/can_tx.asm` |
 | CRC-5, CRC-16 (LSB first) and CRC-8 (MSB first), constant time | `firmware/crc8r.asm`, `firmware/crc16r.asm`, `firmware/crc8m.asm` |
 
-Complete programs in `examples/`: `blink`, `uart_hello`, `uart_echo`, `spi_read_id`, `i2c_eeprom`, `crc_demo`, `usb_get_descriptor`, `manchester_hello`, `manchester_fast_probe`, `ws2812_strip`.
+Complete programs in `examples/`: `blink`, `uart_hello`, `uart_echo`, `spi_read_id`, `i2c_eeprom`, `crc_demo`, `usb_get_descriptor`, `manchester_hello`, `manchester_fast_probe`, `ws2812_strip`, `can_frame`.
 
 ## Try it
 
@@ -64,7 +66,7 @@ No setup or hold violations, no DRC, LVS or antenna errors, and the Tiny Tapeout
 
 ## Verification
 
-- `test/` holds cocotb and Icarus Verilog tests: the top module over the real pins, the CPU against an instruction-set model, the loader, and each protocol's firmware decoded back from the output pins (UART TX and RX, SPI, I2C, USB, CRC).
+- `test/` holds cocotb and Icarus Verilog tests: the top module over the real pins, the CPU against an instruction-set model, the loader, and each protocol's firmware decoded back from the output pins (UART TX and RX, SPI, I2C, USB, CRC, Manchester, WS2812, CAN).
 - `tools/test_*.py` check the assembler, simulator, loader tool and protocol decoders.
 - The same top-level tests run in CI on the placed-and-routed gate-level netlist (`gl_test`). The gate-level run starts every flip-flop at a random 0 or 1, as real silicon does, because the simulator would otherwise start them all unknown (`test/glinit.py`).
 

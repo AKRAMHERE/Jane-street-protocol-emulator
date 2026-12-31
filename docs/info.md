@@ -37,10 +37,11 @@ The clock divided by the bit rate is the number of instructions available per pr
 |---|---|---|
 | UART | 115200 | 521 |
 | I2C | 400 kHz | 150 |
+| CAN | 500 kbit/s | 120 |
 | SPI | 1 MHz | 60 |
 | USB low speed | 1.5 Mbit/s | 40 |
 
-The firmware in `firmware/` gives UART TX and RX, SPI master (mode 0), I2C master (open drain, with clock stretching), a USB low-speed transmitter and receiver (see `docs/usb.md`), a Manchester transmitter and a WS2812 LED transmitter (see `docs/manchester_ws2812.md`), and three CRC routines that run in constant time: a CRC of up to 8 bits sent LSB first (USB CRC-5), a 16-bit CRC sent LSB first (USB data packets), and an 8-bit CRC sent MSB first (I2C/SMBus).
+The firmware in `firmware/` gives UART TX and RX, SPI master (mode 0), I2C master (open drain, with clock stretching), a USB low-speed transmitter and receiver (see `docs/usb.md`), a Manchester transmitter and a WS2812 LED transmitter (see `docs/manchester_ws2812.md`), a CAN 2.0 transmitter with bit stuffing and CRC-15 (see `docs/can.md`), and three CRC routines that run in constant time: a CRC of up to 8 bits sent LSB first (USB CRC-5), a 16-bit CRC sent LSB first (USB data packets), and an 8-bit CRC sent MSB first (I2C/SMBus).
 
 ### Timing and verification
 
