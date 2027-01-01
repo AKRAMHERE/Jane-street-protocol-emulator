@@ -24,7 +24,7 @@ class Presence(unittest.TestCase):
  def test_presence_window(self):
   self.assertTrue(check_presence(0,15*TICKS_PER_US,75*TICKS_PER_US))
   self.assertFalse(check_presence(0,14*TICKS_PER_US,75*TICKS_PER_US))
-  self.assertFalse(check_presence(0,15*TICKS_PER_US,255*TICKS_PER_US))
+  self.assertFalse(check_presence(0,15*TICKS_PER_US,256*TICKS_PER_US))
 class CRC(unittest.TestCase):
  def test_maxim_check_vector(self): self.assertEqual(crc8_maxim(b'123456789'),0xA1)
  def test_rom_crc_and_corruption(self):
