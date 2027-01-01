@@ -32,7 +32,15 @@ def encode_write_bit(bit:int,low_ticks:int,slot_ticks:int):
     return [(0,low_ticks),(1,slot_ticks-low_ticks)]
 def encode_write_byte(value:int,low0=60*TICKS_PER_US,low1=6*TICKS_PER_US,slot=70*TICKS_PER_US):
     if not 0<=value<=255: raise ValueError('byte must be 0..255')
-    return [encode_write_bit((value>>i)&1,low1 if (value>>i)&1 else low0,slot) for i in range(8)]
+    slots=[]
+    for i in range(8):
+        bit=(value>>i)&1
+        low=low1 if bit else low0
+        transitions=encode_write_bit(bit,low,slot)
+        # Return one (low_ticks, high_ticks) pair per bit, matching
+        # decode_write_slots()'s input format.
+        slots.append((transitions[0][1],transitions[1][1]))
+    return slots
 def decode_write_slots(slots):
     if len(slots)!=8: raise ValueError('exactly eight slots required')
     value=0
