@@ -8,7 +8,7 @@
 ;     .equ USB_J,    0x08         ; the J state: D- high, D+ low  = 1 << DM
 ;
 ; Call:    call usb_rx           ; UIO_DIR must have both USB pins as inputs
-; Returns: 117 cycles after the end of packet began, when the device is about to let go of the bus
+; Returns: 121 to 125 cycles after the end of packet began, just after the device let go of the bus
 ; Uses:    r0, r3, r4, r5, r6, r7 (r6 = USB_J on return is NOT guaranteed). r1 and r2 are untouched.
 ;
 ; How it keeps in step with a device whose clock is up to 1.5 % off:
@@ -20,8 +20,8 @@
 ;   cycles after this one. Stuffing allows at most six 1s in a row, so the error that builds
 ;   up between two edges is at most 7 x 0.6 = 4.2 cycles, and the window allows +-15.
 ;
-; Per bit the loop has 9 cycles to spare after a 1 and 22 after a 0, which is all the room
-; there is: a 16-bit CRC step is 10 cycles per bit (see crc16r.asm), so it does not fit after a 1.
+; Per bit the loop has 9 cycles to spare after a 1, which is all the room there is:
+; a 16-bit CRC step is 10 cycles per bit (see crc16r.asm), so it does not fit after a 1.
 
 usb_rx:         ldi  r5, USB_MASK
                 ldi  r6, USB_J                  ; r6 = the symbol before this bit
@@ -35,22 +35,26 @@ urx_idle:       in   r0, UIO_IN                 ; I
                 cmp  r0, r6                     ; I+2
                 bz   urx_idle                   ; I+3
 
-urx_edge:       mov  r6, r0                     ; I+4   the line changed: this bit is a 0 (or the EOP)
-                and  r0, r0                     ; I+5
-                bz   urx_eop                    ; I+6   both lines low
-                and  r7, r7                     ; I+7
-                bz   urx_stuff                  ; I+8   six 1s came before this edge: it is a stuffed 0
-                ldi  r7, 6                      ; I+9
-                shr  r4                         ; I+10  C = the marker fell out: the byte is complete
-                bc   urx_zbyte                  ; I+11
-                wait 13                         ; I+12 .. I+24
+; The line moved. D+ and D- never switch at exactly the same moment: for up to 210 ns both can look
+; low (or both high) in the middle of a normal edge. So the value seen at I only says "something
+; changed". The symbol is read again 15 cycles (250 ns) later, when the lines have settled. Only a
+; real end of packet (at least 670 ns long at a receiver) is still low on both lines then.
+urx_edge:       wait 11                         ; I+4 .. I+14
+                in   r6, UIO_IN                 ; I+15  the settled symbol
+                and  r6, r5                     ; I+16
+                bz   urx_eop                    ; I+17  both lines still low: end of packet
+                and  r7, r7                     ; I+18  otherwise this bit is a 0
+                bz   urx_stuff                  ; I+19  six 1s came before this edge: it is a stuffed 0
+                ldi  r7, 6                      ; I+20
+                shr  r4                         ; I+21  C = the marker fell out: the byte is complete
+                bc   urx_zbyte                  ; I+22
+                wait 2                          ; I+23 .. I+24
                 jmp  urx_win                    ; I+25
-urx_zbyte:      out  POUT, r4                   ; I+12  the last bit was a 0: nothing to add
-                ldi  r4, 0x80                   ; I+13
-                wait 11                         ; I+14 .. I+24
+urx_zbyte:      out  POUT, r4                   ; I+23  the last bit was a 0: nothing to add
+                ldi  r4, 0x80                   ; I+24
                 jmp  urx_win                    ; I+25
-urx_stuff:      ldi  r7, 6                      ; I+9
-                wait 16                         ; I+10 .. I+25, then straight into the window at I+26
+urx_stuff:      ldi  r7, 6                      ; I+20
+                wait 5                          ; I+21 .. I+25, then straight into the window at I+26
 
 ; The window: 6 polls, the first "in" is F.
 urx_win:        ldi  r3, 6                      ; F-1
@@ -72,9 +76,8 @@ urx_obyte:      out  POUT, r4                   ; F+35
                 nop                             ; F+37
                 jmp  urx_win                    ; F+38
 
-; End of packet: the SE0 was seen at most 4 cycles ago. It lasts 80 cycles (+-1.2 for a 1.5 % clock),
+; End of packet: the SE0 began 18 to 22 cycles ago. It lasts 80 cycles (+-1.2 for a 1.5 % clock),
 ; then the device drives J for one more bit and lets go, 120 cycles after the SE0 began. Waiting a
-; fixed 112 cycles and returning means the caller's next "out" lands after the device let go.
-; (Polling for J instead costs 4 more words, which the 128 word memory can not spare.)
-urx_eop:        wait 112
+; fixed 101 cycles and returning means the caller's next "out" lands after the device let go.
+urx_eop:        wait 101
                 ret

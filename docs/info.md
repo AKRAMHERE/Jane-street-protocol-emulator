@@ -17,6 +17,8 @@ The CPU has 16-bit instructions, 8 registers of 8 bits (R0 to R7), an 8-bit prog
 
 Pin access goes through five ports: `PIN_IN` (ui[7:0]), `UIO_IN` (uio[7:0]), `POUT` (uo[7:0]), `UIO_OUT` and `UIO_DIR` (uio direction, 1 = output).
 
+Every input pin passes through two flip-flops before the program can read it. The outside world is not in step with the clock, and a pin that changes close to a clock edge could otherwise be seen as 0 by some flip-flops and as 1 by others. `SKIPB` on such a pin decides the next value of all the program counter copies at once, so without the two flip-flops the copies could end up different. The cost is that a read returns the pins as they were 2 cycles earlier.
+
 ### Loading a program
 
 The program memory is filled over three input pins, with no host CPU on the chip:
@@ -46,6 +48,8 @@ The firmware in `firmware/` gives UART TX and RX, SPI master (mode 0), I2C maste
 ### Timing and verification
 
 The design closes timing at the full 60 MHz clock (16.6 ns) at all three process, voltage and temperature corners checked by the flow:
+
+These numbers are from the build before the input flip-flops were added and will be replaced by the next build.
 
 | Corner | Worst setup slack | Worst hold slack |
 |---|---|---|

@@ -29,16 +29,16 @@
 ; the I2C specification (NXP UM10204) for the mode, on a bus whose rise time is within the
 ; limit for that mode (1000 ns, 300 ns and 120 ns):
 ;     mode             I2C_SU  I2C_WH  I2C_WL   SCL period   SCL clock
-;     Standard           98     240     255        600       100 kHz
-;     Fast               26      40      77        150       400 kHz
-;     Fast-mode Plus     10      16      27         60       1 MHz
+;     Standard           98     240     253        600       100 kHz
+;     Fast               26      40      75        150       400 kHz
+;     Fast-mode Plus     10      16      25         60       1 MHz
 ; Seen on the line, when the rise time of SCL is R cycles and of SDA is Rd cycles:
 ;     SCL low time    >= I2C_SU + I2C_WL + 3 + R
-;     SCL high time   >= I2C_WH + 3
-;     SCL period      >= I2C_SU + I2C_WL + I2C_WH + 7      (exact when R = 0)
+;     SCL high time   >= I2C_WH + 5                        (2 of them: the input flip-flops)
+;     SCL period      >= I2C_SU + I2C_WL + I2C_WH + 9      (exact when R = 0)
 ;     SDA set-up      >= I2C_SU + 2 - Rd                   (SDA stable before SCL rises)
-;     START set-up     = 2 * I2C_WH + 3 (after SCL rises); START hold = I2C_WH + 1
-;     STOP set-up      = I2C_WH + 3
+;     START set-up     = 2 * I2C_WH + 5 (after SCL rises); START hold = I2C_WH + 1
+;     STOP set-up      = I2C_WH + 5
 ; The bus-free time between a STOP and the next START is more than SCL low time + SCL high
 ; time, so it is long enough in every mode. A wait is at most 255 cycles. All of this is
 ; checked by tools/test_i2c.py against a bus model that measures the pins cycle by cycle.

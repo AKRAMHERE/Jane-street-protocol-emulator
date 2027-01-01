@@ -19,19 +19,19 @@ from test_usb import EXAMPLES, PINS, RX_ONE, INCLUDE_TX, program, received, run 
 from test_uart_rx_rtl import values
 
 
-async def compare_with_simulator(dut, source, make_peer):
+async def compare_with_simulator(dut, source, make_peer, **bus_options):
     """Run source on the simulator and on the RTL, each with its own peer from make_peer().
     Returns (simulator cpu, rtl peer, rtl bus, rtl state)."""
     await start_clock(dut)
     words = asm.assemble(source, "<usb>", base_dir=EXAMPLES)[0]
     sim_peer = make_peer()
-    cpu, sim_bus, _, _, result = run_sim(source, sim_peer)
+    cpu, sim_bus, _, _, result = run_sim(source, sim_peer, **bus_options)
     assert result == "halted", result
     n = cpu.cycle + 1
     sim = {name: values(cpu.pin_log, name, n) for name in ("POUT", "UIO_OUT", "UIO_DIR")}
 
     peer = make_peer()
-    bus = usbdec.UsbBus(peer)
+    bus = usbdec.UsbBus(peer, **bus_options)
     seen = {"uo_out": [], "uio_out": [], "uio_oe": []}
     state = {"fed": -1}
 
@@ -66,6 +66,17 @@ async def test_usb_get_descriptor_on_hardware(dut):
         got = received(cpu)
         assert got[:2] == b"\x80\xd2" and got[2:4] == b"\x80\x4b" and got[4:12] == dev.descriptor[:8], got.hex()
         dut._log.info(f"GET_DESCRIPTOR with the device clock {skew:+.1%}: {s.cycles} cycles, pins match the simulator")
+
+
+@cocotb.test()
+async def test_usb_receives_from_lines_that_do_not_switch_together(dut):
+    """The whole GET_DESCRIPTOR exchange with both lines low, or both high, for 210 ns in every edge."""
+    with open(os.path.join(EXAMPLES, "usb_get_descriptor.asm")) as f:
+        source = f.read()
+    for cross, level in ((1, 0), (13, 0), (13, 1)):
+        cpu, dev, bus, s = await compare_with_simulator(dut, source, usbdec.UsbDevice, cross=cross, cross_level=level)
+        assert dev.events[-1] == ("HOST-ACK", 8), dev.events
+        assert received(cpu)[4:12] == dev.descriptor[:8], received(cpu).hex()
 
 
 @cocotb.test()

@@ -333,9 +333,14 @@ class UsbBus:
     """Connects the CPU's UIO pins to a peer. dp, dm: the UIO bits used as D+ and D-. The line is
     driven by whoever has its output enabled; with nobody driving, D+ is low (the host's pull-down)
     and D- is high (the device's pull-up): J. Call step(oe, out) once per cycle with the CPU's
-    UIO_DIR and UIO_OUT values; uio_in is what the CPU reads in that cycle."""
+    UIO_DIR and UIO_OUT values; uio_in is the level of the pins in that cycle.
 
-    def __init__(self, peer, dp=2, dm=3):
+    cross, cross_level: on a real cable D+ and D- do not switch at the same moment. At every change
+    between J and K sent by the peer, both pins read cross_level (0 = both low, 1 = both high) for
+    `cross` cycles. USB 2.0 table 7-10 allows up to 210 ns, which is 12.6 cycles."""
+
+    def __init__(self, peer, dp=2, dm=3, cross=0, cross_level=0):
+        self.cross, self.cross_level, self.cross_until = cross, cross_level, -1
         self.peer, self.dp, self.dm = peer, dp, dm
         self.cycle = -1
         self.sym = J
@@ -364,9 +369,13 @@ class UsbBus:
         if sym == SE1:
             self.violations.append(f"cycle {c}: both lines high")
         if sym != self.sym:
+            if {sym, self.sym} == {J, K} and not self.cpu_driving:
+                self.cross_until = c + self.cross
             self.changes.append((c, sym))
             self._edge(c, sym)
             self.sym = sym
+        if c < self.cross_until:
+            self.uio_in = ((1 << self.dp) | (1 << self.dm)) if self.cross_level else 0
 
     def _edge(self, c, sym):
         if self._cur is None:

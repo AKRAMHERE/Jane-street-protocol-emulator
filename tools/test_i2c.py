@@ -24,9 +24,9 @@ EXAMPLES = os.path.join(ROOT, "examples")
 SDA, SCL = 0, 1
 # mode: (I2C_SU, I2C_WH, I2C_WL, largest rise time in cycles, SCL period in cycles)
 PRESETS = {
-    "100k": (98, 240, 255, 60, 600),
-    "400k": (26, 40, 77, 18, 150),
-    "1M": (10, 16, 27, 7, 60),
+    "100k": (98, 240, 253, 60, 600),
+    "400k": (26, 40, 75, 18, 150),
+    "1M": (10, 16, 25, 7, 60),
 }
 # every combination of fast and slow rising edges that matters
 def rises(rmax):
@@ -684,11 +684,11 @@ class Timing(unittest.TestCase):
                 _, bus = self.measure(mode, 0, 0)
                 m = bus.measured
                 self.assertEqual(m["tLOW"], su + wl + 3)
-                self.assertEqual(m["tHIGH"], wh + 3)
-                self.assertEqual(m["tPERIOD"], su + wl + wh + 7)
-                self.assertEqual(m["tSUSTA"], 2 * wh + 3)
+                self.assertEqual(m["tHIGH"], wh + 5)              # 2 cycles: input flip-flops
+                self.assertEqual(m["tPERIOD"], su + wl + wh + 9)
+                self.assertEqual(m["tSUSTA"], 2 * wh + 5)
                 self.assertEqual(m["tHDSTA"], wh + 1)
-                self.assertEqual(m["tSUSTO"], wh + 3)
+                self.assertEqual(m["tSUSTO"], wh + 5)
                 self.assertEqual(m["tSUDAT"], su + 2)
 
     def test_formulas_with_slow_edges(self):

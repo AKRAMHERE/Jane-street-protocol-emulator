@@ -37,14 +37,29 @@ module io_ports (
     localparam P_UIO_OUT  = 5'd3;
     localparam P_UIO_DIR  = 5'd4;
 
+    // Input synchronizers. The pins can change at any moment, and a raw pin that
+    // reaches SKIPB would decide the next value of every copy of the PC at once: near
+    // a clock edge some copies could see the old level and some the new one. Two
+    // flip-flops per pin make every reader see the same, settled value. A read in
+    // cycle k returns the pins as they were in cycle k-2. No reset is needed: the CPU
+    // is held in reset for many cycles while a program loads.
+    (* keep = "true" *) reg [7:0] ui_s1, ui_s2;
+    (* keep = "true" *) reg [7:0] uio_s1, uio_s2;
+    always @(posedge clk) begin
+        ui_s1  <= ui_in;
+        ui_s2  <= ui_s1;
+        uio_s1 <= uio_in;
+        uio_s2 <= uio_s1;
+    end
+
     reg [7:0] pout;
     reg [7:0] uout;
     reg [7:0] udir;
 
     always @* begin
         case (addr)
-            P_PIN_IN:  rdata = ui_in;
-            P_UIO_IN:  rdata = uio_in;
+            P_PIN_IN:  rdata = ui_s2;
+            P_UIO_IN:  rdata = uio_s2;
             P_POUT:    rdata = pout;
             P_UIO_OUT: rdata = uout;
             P_UIO_DIR: rdata = udir;

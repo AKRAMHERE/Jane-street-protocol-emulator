@@ -23,7 +23,7 @@ These rules are what make every program's cycle count a sum.
 - A skip (`SKIPB`) that skips makes the pair cost 1 cycle, because the skipped instruction does not run. A skip that does not skip costs 1 cycle, and the next instruction then costs its own cycles.
 - Taken and not-taken branches cost the same: 1 cycle. `DJNZ`, `JMP`, `CALL` and `RET` also cost 1.
 - An `OUT`, `SETB` or `CLRB` that runs in cycle k shows on the pins from cycle k+1. Two such instructions in consecutive cycles give a pulse exactly 1 cycle wide.
-- An input pin is read in the cycle in which the reading instruction runs.
+- Input pins pass through two flip-flops, so an instruction that reads `PIN_IN` or `UIO_IN` in cycle k gets the pins as they were in cycle k-2. A program that only reads pins does not notice, because every read is late by the same amount. It matters when a program changes a pin and then reads the answer: an `OUT` in cycle k can be seen by a read in cycle k+3 at the earliest.
 
 ## Ports
 

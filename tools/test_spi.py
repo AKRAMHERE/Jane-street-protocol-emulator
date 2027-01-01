@@ -270,9 +270,10 @@ class Timing(unittest.TestCase):
         self.assertGreaterEqual(cs_rise - falls[-1], 10)
         self.assertEqual(sum(sck[:cs_fall]) + sum(sck[cs_rise:]), 0, "clock must be low outside the transfer")
         self.assertEqual(slave.violations, [])
-        # MISO is read exactly one cycle after the rising edge is visible
+        # MISO is taken from the pin w2 - 1 cycles after the rising edge, 5 before the falling edge
         reads = [c for c in bus.reads if rises[0] - 5 <= c <= falls[-1] + 5]
-        self.assertEqual(reads, [r + 1 for r in rises])
+        self.assertEqual(reads, [r + w2 - 1 for r in rises])
+        self.assertEqual(reads, [f - 5 for f in falls])
 
     def test_1_mhz(self):
         self.check(*RATES["1 MHz"])

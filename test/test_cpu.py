@@ -9,7 +9,7 @@ flags, pins, program counter and the exact number of cycles.
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import FallingEdge
+from cocotb.triggers import FallingEdge, Timer
 
 import isa
 from isa import (
@@ -438,3 +438,30 @@ async def test_ret(dut):
     main = [ldi(1, 1), ldi(0, 0), call(10), halt()]
     s = await run(dut, main, at={10: [call(14), call(14), ret()], 14: [add(0, 1), ret()]})
     assert s.r[0] == 2 and s.pc == 3
+
+
+# ------------------------------------------------------------------
+# Input synchronizer
+# ------------------------------------------------------------------
+
+@cocotb.test()
+async def test_input_pins_pass_through_two_flip_flops(dut):
+    """A pin that changes at any moment of a cycle must not reach the CPU before two clock edges.
+    Without this, SKIPB on a changing pin could load different values into the copies of the PC."""
+    await start_clock(dut)
+    dut.rst_n.value = 0
+    io = dut.ports_i
+    for pin, s1, s2 in ((dut.ui_in, io.ui_s1, io.ui_s2), (dut.uio_in, io.uio_s1, io.uio_s2)):
+        pin.value = 0x00
+        for _ in range(3):
+            await FallingEdge(dut.clk)
+        pin.value = 0xFF                                  # changes in the middle of a cycle
+        await Timer(1, unit="ns")
+        assert (int(s1.value), int(s2.value)) == (0x00, 0x00), "a pin reached the CPU without a clock edge"
+        await FallingEdge(dut.clk)
+        assert (int(s1.value), int(s2.value)) == (0xFF, 0x00)
+        await FallingEdge(dut.clk)
+        assert (int(s1.value), int(s2.value)) == (0xFF, 0xFF)
+    got = await run(dut, [wait(20), in_(0, PIN_IN), in_(1, UIO_IN), halt()],
+                    inputs=lambda c: (c, 100 + c))
+    assert got.r[:2] == [18, 119], "a read must return the pins of two cycles earlier"

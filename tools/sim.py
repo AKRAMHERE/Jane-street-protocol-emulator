@@ -19,8 +19,10 @@ From Python:
 
 Timing matches the hardware: one cycle per instruction, WAIT n takes n cycles,
 and an OUT/SETB/CLRB at cycle k shows on the pins from cycle k+1. Input pins
-are read in the cycle the instruction executes. inputs(cycle) gives the
-(ui_in, uio_in) values for that cycle, cycle 0 being the first instruction.
+go through two flip-flops, so a read at cycle k returns the pins as they were in
+cycle k - 2. inputs(cycle) gives the (ui_in, uio_in) values on the pins in that
+cycle, cycle 0 being the first instruction. Before cycle 0 the pins are taken to
+have been at their cycle 0 values.
 """
 
 import argparse
@@ -29,6 +31,7 @@ import sys
 import disasm
 
 IMEM_WORDS = 256
+INPUT_DELAY = 2                       # input synchronizer: two flip-flops per pin
 JMP_SELF_OPCODE = 0xA
 
 
@@ -70,7 +73,7 @@ class CPU:
     # ---- port bus ----
     def _read(self, port):
         if port in (0, 1):
-            return self._inputs(self.cycle)[port] & 0xFF
+            return self._inputs(max(0, self.cycle - INPUT_DELAY))[port] & 0xFF
         return {2: self.pout, 3: self.uout, 4: self.udir}.get(port, 0)
 
     def _write(self, port, value):

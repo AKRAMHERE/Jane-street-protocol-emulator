@@ -90,10 +90,14 @@ class IO(unittest.TestCase):
         self.assertEqual(cpu.pin_log, [(3, "POUT", 1)])
 
     def test_inputs_can_change_with_time(self):
-        # pin 0 goes high at cycle 5. SKIPB runs at cycles 0, 2, 4 (low) and 6 (high),
-        # so the loop exits and HALT executes at cycle 7: 8 cycles in total.
+        # pin 0 goes high at cycle 5 and reaches the CPU at cycle 7 (two flip-flops). SKIPB runs at
+        # cycles 0, 2, 4, 6 (low) and 8 (high), so HALT executes at cycle 9: 10 cycles in total.
         cpu, _ = run("again: skipb PIN_IN, 0, 1\njmp again\nhalt", inputs=lambda c: (1 if c >= 5 else 0, 0))
-        self.assertEqual(cpu.cycle, 8)
+        self.assertEqual(cpu.cycle, 10)
+
+    def test_a_read_returns_the_pins_of_two_cycles_earlier(self):
+        cpu, _ = run("wait 20\nin r0, PIN_IN\nin r1, UIO_IN\nhalt", inputs=lambda c: (c, 100 + c))
+        self.assertEqual(cpu.regs[:2], [18, 119])           # executed at cycles 20 and 21
 
 
 class Control(unittest.TestCase):

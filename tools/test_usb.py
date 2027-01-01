@@ -49,9 +49,9 @@ class Wire:
         return (0, self.bus.uio_in | extra)
 
 
-def run(source, peer, max_cycles=400_000, noise=None):
+def run(source, peer, max_cycles=400_000, noise=None, **bus_options):
     words = asm.assemble(source, "<usb>", base_dir=EXAMPLES)[0]
-    bus = usbdec.UsbBus(peer)
+    bus = usbdec.UsbBus(peer, **bus_options)
     wire = Wire(bus, noise)
     cpu = sim.CPU(words, inputs=wire, strict=True)
     wire.cpu = cpu
@@ -155,16 +155,28 @@ class RxTests(unittest.TestCase):
         self.assertEqual(received(cpu), b"\x80" + p)
 
     def test_poll_timing_contract(self):
-        """The receiver's reads of the pins follow a fixed pattern: 5 cycles apart inside a window, 27 from the
-        read that saw an edge to the next window, 15 from the end of a window without an edge."""
+        """The receiver's reads of the pins follow a fixed pattern: 5 cycles apart inside a window; 15 from the
+        read that saw an edge to the read of the settled symbol and 12 more to the next window; 15 from the end of a window without an edge."""
         p = usbdec.data_bytes("DATA1", b"\xff\x7f\xfe\x00\xff\xff\x81\xc3")
         src = usbdec.UsbSource([(300, p)])
         cpu, bus, wire, words, result = run(RX_ONE, src)
         r = [c for c in wire.reads if c < cpu.cycle - 130]
         gaps = [b - a for a, b in zip(r, r[1:])]
         first_edge = next(i for i, g in enumerate(gaps) if g != 4)
-        self.assertEqual(sorted(set(gaps[first_edge:])), [5, 15, 27])
+        self.assertEqual(sorted(set(gaps[first_edge:])), [5, 12, 15])
         self.assertTrue(all(g == 4 for g in gaps[:first_edge]))
+
+    def test_lines_that_do_not_switch_together(self):
+        """Both lines low (or both high) for up to 210 ns in the middle of every edge, at every position of
+        the edge against the 5-cycle poll loop, with the sender's clock off by up to 1.5 %."""
+        p = usbdec.data_bytes("DATA1", b"\xff\x7f\xfe\x00\xff\xff\x81\xc3")
+        for level in (0, 1):
+            for cross in (1, 2, 5, 9, 13):
+                for skew in (-0.015, 0.0, 0.015):
+                    for phase in range(5):
+                        src = usbdec.UsbSource([(300 + phase, p)], skew=skew)
+                        cpu, bus, wire, words, result = run(RX_ONE, src, cross=cross, cross_level=level)
+                        self.assertEqual((result, received(cpu)), ("halted", b"\x80" + p), (level, cross, skew, phase))
 
     def test_clock_error(self):
         p = usbdec.data_bytes("DATA1", b"\xff\x7f\xfe\x00\xff\xff\x81\xc3")

@@ -7,7 +7,7 @@
         .equ I2C_SCL, 1
         .equ I2C_SU,  26
         .equ I2C_WH,  40
-        .equ I2C_WL,  77
+        .equ I2C_WL,  75
 
         call i2c_init
         call i2c_start              ; write: memory address 0, then DE AD BE

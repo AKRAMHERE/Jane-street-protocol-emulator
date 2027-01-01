@@ -19,7 +19,9 @@
 ;     clock high time = 4 + SPI_W2
 ;     bit period      = 10 + SPI_W1 + SPI_W2
 ;     MOSI is set 2 + SPI_W1 cycles before the rising edge and held for 8 + SPI_W2 after it
-;     MISO is read 1 cycle after the rising edge becomes visible on the pin
+;     MISO is taken from the pin SPI_W2 - 1 cycles after the rising edge, which is always 5 cycles
+;       before the falling edge (the input pins pass through two flip-flops, so the SKIPB sees
+;       the pin as it was 2 cycles earlier)
 ; Choosing the speed (equal high and low time needs SPI_W1 = SPI_W2 - 2):
 ;     SPI_W1  SPI_W2   period   clock
 ;       24      26       60      1 MHz
@@ -38,11 +40,11 @@ spi_one:        setb POUT, MOSI_BIT
 spi_data:       wait SPI_W1                     ; MOSI settles
                 setb POUT, SCK_BIT              ; rising edge: the slave samples MOSI
                 shl  r1                         ; make room for the new bit
+                wait SPI_W2
                 skipb PIN_IN, MISO_BIT, 1       ; MISO high? then skip the jump and set the bit
                 jmp  spi_join
                 or   r1, r3
-spi_join:       wait SPI_W2
-                clrb POUT, SCK_BIT              ; falling edge: the slave shifts to its next bit
+spi_join:       clrb POUT, SCK_BIT              ; falling edge: the slave shifts to its next bit
                 djnz r2, spi_bit
                 mov  r0, r1
                 ret
